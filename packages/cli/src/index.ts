@@ -22,6 +22,7 @@ export async function runCli(arguments_: readonly string[], io: CliIo): Promise<
     const flags = parseFlags(rest);
     const profile = required(flags, "profile");
     const output = required(flags, "output");
+    const page = parsePage(flags.get("page"));
     const errorCorrection = parseEcc(flags.get("ecc") ?? "high");
     const input: EncodeTargetInput =
       profile === "id"
@@ -46,7 +47,11 @@ export async function runCli(arguments_: readonly string[], io: CliIo): Promise<
               throw new CliUsageError("profile must be id or compact-url");
             })();
     const renderOptions: RenderTargetSvgOptions = {
-      physicalWidthMm: positiveNumber(flags.get("width-mm") ?? "180", "width-mm"),
+      physicalWidthMm: positiveNumber(
+        flags.get("width-mm") ?? (page === "a4-portrait" ? "190" : "180"),
+        "width-mm"
+      ),
+      ...(page === undefined ? {} : { page }),
       includeHumanLabel: flags.has("label"),
       ...(flags.has("label") ? { label: required(flags, "label") } : {}),
       includeCropMarks: flags.has("crop-marks"),
@@ -124,6 +129,12 @@ function positiveNumber(value: string, name: string): number {
   return parsed;
 }
 
+function parsePage(value: string | undefined): RenderTargetSvgOptions["page"] {
+  if (value === undefined) return undefined;
+  if (value === "a4") return "a4-portrait";
+  throw new CliUsageError("page must be a4");
+}
+
 function unsignedBigInt(value: string, name: string): bigint {
   try {
     const parsed = BigInt(value);
@@ -143,6 +154,7 @@ Usage:
 Options:
   --output <path>          Required SVG output path
   --width-mm <number>      Physical width (default: 180)
+  --page a4                Center the target on an A4 portrait page (default width: 190)
   --ecc <level>            medium, high, or maximum (default: high)
   --label <text>           Add a human-readable label
   --crop-marks             Add crop marks outside the machine region

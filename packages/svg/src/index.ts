@@ -10,6 +10,8 @@ import {
 
 export interface RenderTargetSvgOptions {
   readonly physicalWidthMm?: number;
+  /** Places the complete target on a standard A4 portrait page. */
+  readonly page?: "a4-portrait";
   readonly quietZone?: number;
   readonly polarity?: Polarity;
   readonly includeBackground?: boolean;
@@ -43,16 +45,24 @@ export function renderTargetSvg(
   const extent = CANONICAL_SIZE + quietZone * 2;
   const viewBoxHeight = extent + captionHeight;
   const heightMm = widthMm * (viewBoxHeight / extent);
+  const page = pageLayout(options.page, widthMm, heightMm, quietZone, extent);
   const cells = createPayloadCellLayout(encoded.symbols.length);
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${number(widthMm)}mm" height="${number(heightMm)}mm" viewBox="${number(-quietZone)} ${number(-quietZone)} ${number(extent)} ${number(viewBoxHeight)}" role="img" aria-labelledby="title desc">`,
+    page === undefined
+      ? `<svg xmlns="http://www.w3.org/2000/svg" width="${number(widthMm)}mm" height="${number(heightMm)}mm" viewBox="${number(-quietZone)} ${number(-quietZone)} ${number(extent)} ${number(viewBoxHeight)}" role="img" aria-labelledby="title desc">`
+      : `<svg xmlns="http://www.w3.org/2000/svg" width="${number(page.widthMm)}mm" height="${number(page.heightMm)}mm" viewBox="0 0 ${number(page.widthMm)} ${number(page.heightMm)}" role="img" aria-labelledby="title desc">`,
     `  <title id="title">${escapeXml(options.label ?? "OCTarget")}</title>`,
     `  <desc id="desc">Experimental OCTarget format version ${encoded.formatVersion}, ${escapeXml(encoded.profile)} profile</desc>`
   ];
   if (options.includeMetadata === true) {
     lines.push(
       `  <metadata>{"family":"OCTarget","formatVersion":${encoded.formatVersion},"status":"experimental","profile":"${encoded.profile}","ecc":"${encoded.errorCorrection}"}</metadata>`
+    );
+  }
+  if (page !== undefined) {
+    lines.push(
+      `  <g id="page-target" transform="translate(${number(page.translateX)} ${number(page.translateY)}) scale(${number(page.scale)})">`
     );
   }
   if (options.includeBackground !== false) {
@@ -82,6 +92,7 @@ export function renderTargetSvg(
     }
     lines.push("  </g>");
   }
+  if (page !== undefined) lines.push("  </g>");
   lines.push("</svg>", "");
   return lines.join("\n");
 }
@@ -114,8 +125,8 @@ function renderLandmark(landmark: LandmarkDefinition): string {
       return `<path data-landmark="2" d="M 0 ${number(-scale * 0.62)} C ${number(scale * 0.1)} ${number(-scale * 0.58)} ${number(scale * 0.58)} ${number(scale * 0.35)} ${number(scale * 0.52)} ${number(scale * 0.44)} C ${number(scale * 0.46)} ${number(scale * 0.54)} ${number(-scale * 0.46)} ${number(scale * 0.54)} ${number(-scale * 0.52)} ${number(scale * 0.44)} C ${number(-scale * 0.58)} ${number(scale * 0.35)} ${number(-scale * 0.1)} ${number(-scale * 0.58)} 0 ${number(-scale * 0.62)} Z" transform="${transform}"/>`;
     case "diamond":
       return `<path data-landmark="3" d="M 0 ${number(-scale * 0.67)} L ${number(scale * 0.54)} 0 L 0 ${number(scale * 0.67)} L ${number(-scale * 0.54)} 0 Z" transform="${transform}"/>`;
-    case "crescent":
-      return `<path data-landmark="4" fill-rule="evenodd" d="M 0 ${number(-scale * 0.58)} A ${number(scale * 0.58)} ${number(scale * 0.58)} 0 1 0 0 ${number(scale * 0.58)} A ${number(scale * 0.39)} ${number(scale * 0.46)} 0 1 1 0 ${number(-scale * 0.58)} Z" transform="${transform}"/>`;
+    case "hexagon":
+      return `<path data-landmark="4" d="M ${number(-scale * 0.5)} ${number(-scale * 0.29)} L 0 ${number(-scale * 0.58)} L ${number(scale * 0.5)} ${number(-scale * 0.29)} L ${number(scale * 0.5)} ${number(scale * 0.29)} L 0 ${number(scale * 0.58)} L ${number(-scale * 0.5)} ${number(scale * 0.29)} Z" transform="${transform}"/>`;
     case "teardrop":
       return `<path data-landmark="5" d="M 0 ${number(-scale * 0.72)} C ${number(scale * 0.15)} ${number(-scale * 0.42)} ${number(scale * 0.52)} ${number(-scale * 0.12)} ${number(scale * 0.48)} ${number(scale * 0.2)} A ${number(scale * 0.48)} ${number(scale * 0.45)} 0 1 1 ${number(-scale * 0.48)} ${number(scale * 0.2)} C ${number(-scale * 0.52)} ${number(-scale * 0.12)} ${number(-scale * 0.15)} ${number(-scale * 0.42)} 0 ${number(-scale * 0.72)} Z" transform="${transform}"/>`;
   }
@@ -183,6 +194,37 @@ function validateOptions(
   ) {
     throw new RangeError("Human label cannot exceed 200 characters");
   }
+}
+
+function pageLayout(
+  page: RenderTargetSvgOptions["page"],
+  widthMm: number,
+  heightMm: number,
+  quietZone: number,
+  extent: number
+):
+  | {
+      readonly widthMm: number;
+      readonly heightMm: number;
+      readonly translateX: number;
+      readonly translateY: number;
+      readonly scale: number;
+    }
+  | undefined {
+  if (page === undefined) return undefined;
+  const pageWidthMm = 210;
+  const pageHeightMm = 297;
+  if (widthMm > pageWidthMm || heightMm > pageHeightMm) {
+    throw new RangeError("The target does not fit on an A4 portrait page");
+  }
+  const scale = widthMm / extent;
+  return {
+    widthMm: pageWidthMm,
+    heightMm: pageHeightMm,
+    translateX: (pageWidthMm - widthMm) / 2 + quietZone * scale,
+    translateY: (pageHeightMm - heightMm) / 2 + quietZone * scale,
+    scale
+  };
 }
 
 function number(value: number): string {

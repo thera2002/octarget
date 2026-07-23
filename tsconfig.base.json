@@ -12,6 +12,15 @@
     "noPropertyAccessFromIndexSignature": true,
     "useUnknownInCatchVariables": true,
     "verbatimModuleSyntax": true,
+    "baseUrl": ".",
+    "paths": {
+      "@octarget/core": ["packages/core/src/index.ts"],
+      "@octarget/decoder": ["packages/decoder/src/index.ts"],
+      "@octarget/detector": ["packages/detector/src/index.ts"],
+      "@octarget/geometry": ["packages/geometry/src/index.ts"],
+      "@octarget/svg": ["packages/svg/src/index.ts"],
+      "@octarget/vision": ["packages/vision/src/index.ts"]
+    },
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,

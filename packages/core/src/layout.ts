@@ -1,5 +1,5 @@
 export type LandmarkShape =
-  "circle" | "capsule" | "rounded-triangle" | "diamond" | "crescent" | "teardrop";
+  "circle" | "capsule" | "rounded-triangle" | "diamond" | "hexagon" | "teardrop";
 
 export interface Point {
   readonly x: number;
@@ -66,10 +66,10 @@ export const LANDMARKS: readonly LandmarkDefinition[] = Object.freeze([
   },
   {
     index: 4,
-    shape: "crescent",
+    shape: "hexagon",
     center: { x: 181, y: 824 },
-    scale: 96,
-    rotation: -38,
+    scale: 94,
+    rotation: -12,
     polarity: "dark"
   },
   {

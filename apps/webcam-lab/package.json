@@ -6,13 +6,14 @@
   "scripts": {
     "build": "tsc -b && vite build",
     "clean": "rm -rf dist .typecheck tsconfig.tsbuildinfo",
-    "dev": "vite",
-    "preview": "vite preview",
+    "dev": "vite --config ./vite.config.ts",
+    "preview": "vite preview --config ./vite.config.ts",
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
     "@octarget/core": "workspace:*",
     "@octarget/decoder": "workspace:*",
+    "@octarget/detector": "workspace:*",
     "@octarget/geometry": "workspace:*",
     "@octarget/vision": "workspace:*"
   },

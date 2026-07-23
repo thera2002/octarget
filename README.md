@@ -4,12 +4,13 @@ OCTarget (Open Constellation Target) is a research-oriented, passive printed
 visual target for long-range discovery and accessible camera guidance. It uses
 six large, asymmetric landmarks around a separate error-corrected payload field.
 
-> **Format version 0 is experimental.** The visual geometry has not completed
+> **Format version 1 is experimental.** The visual geometry has not completed
 > comparative camera benchmarking and must not be used as a stable archival
 > format or safety-critical navigation aid.
 
-The repository currently implements Phases 0–2: foundation, format generation,
-and canonical raster decoding:
+The repository currently implements the foundation, v1 target generation,
+canonical raster decoding, projective rectification, and an initial classical
+constellation detector:
 
 - strict TypeScript packages with ESM output;
 - portable ID and compact-URL payload encoding/decoding;
@@ -20,11 +21,15 @@ and canonical raster decoding:
 - erasure-aware canonical raster decoding;
 - reproducible PGM fixtures with recorded ground truth and digests;
 - Node.js CLI and an accessible browser preview;
+- deterministic grayscale candidate extraction, coarse landmark shape scoring,
+  and geometric six-landmark verification;
+- a local webcam/photo laboratory with live constellation overlay;
 - unit, property, corruption, round-trip, and golden-output tests.
 
-Automatic camera detection, tracking, neural inference, and mobile demos are
-deliberately not implemented yet. Geometry and manual rectification are
-available for synthetic and guided webcam testing.
+The classical detector is an experimental acquisition baseline. Temporal
+tracking, multi-frame evidence fusion, learned inference, and mobile demos are
+not implemented yet; manual landmark selection remains available as a
+diagnostic fallback.
 
 ## Packages
 
@@ -32,6 +37,7 @@ available for synthetic and guided webcam testing.
 | -------------------- | ------------------- | ------------------------------------------------ |
 | `@octarget/core`     | JavaScript ES2022   | Format, payloads, ECC, layout, canonical decode  |
 | `@octarget/decoder`  | JavaScript ES2022   | Rectified raster normalization and soft sampling |
+| `@octarget/detector` | JavaScript ES2022   | Classical constellation candidate detection      |
 | `@octarget/geometry` | JavaScript ES2022   | Homography, projection, inversion, and RANSAC    |
 | `@octarget/vision`   | JavaScript ES2022   | Platform-neutral warp and rectification          |
 | `@octarget/svg`      | Browser and Node.js | Deterministic SVG, Blob, and data URL output     |
@@ -115,6 +121,13 @@ octarget encode \
   --identifier object-1234 \
   --width-mm 180 \
   --output object-1234.svg
+
+octarget encode \
+  --profile id \
+  --namespace 7 \
+  --identifier 42 \
+  --page a4 \
+  --output object-42-a4.svg
 ```
 
 The CLI refuses to overwrite existing files. See the [format specification](docs/format-specification/v1.md)

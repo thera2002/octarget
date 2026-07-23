@@ -1,5 +1,6 @@
 import { LANDMARKS } from "@octarget/core";
 import { decodeRectifiedTarget, type RectifiedDecodeResult } from "@octarget/decoder";
+import { detectClassicalTargets, type LandmarkObservation } from "@octarget/detector";
 import { polygonArea, projectPoint, type Point2D } from "@octarget/geometry";
 import { rectifyFromCorrespondences } from "@octarget/vision";
 
@@ -13,6 +14,7 @@ const resultOutput = element<HTMLPreElement>("result");
 const instruction = element<HTMLParagraphElement>("corner-instruction");
 const startButton = element<HTMLButtonElement>("start");
 const captureButton = element<HTMLButtonElement>("capture");
+const autoDetectButton = element<HTMLButtonElement>("auto-detect");
 const stopButton = element<HTMLButtonElement>("stop");
 const resetButton = element<HTMLButtonElement>("reset-points");
 const rectifyButton = element<HTMLButtonElement>("rectify");
@@ -26,6 +28,10 @@ let lastResult: RectifiedDecodeResult | undefined;
 let lastElapsedMs: number | undefined;
 let lastTargetSize: { readonly width: number; readonly height: number } | undefined;
 let captureSource: CaptureSource | undefined;
+let liveLandmarks: readonly LandmarkObservation[] = [];
+let liveScanTimer: number | undefined;
+let scanInProgress = false;
+const liveAnalysisCanvas = document.createElement("canvas");
 const landmarkIndices = [0, 1, 2, 3, 4, 5] as const;
 const selectedLandmarks = landmarkIndices.map((index) => requiredAt(LANDMARKS, index));
 const canonicalLandmarks = selectedLandmarks.map(({ center }) => center);
@@ -45,6 +51,7 @@ type CaptureSource =
 startButton.addEventListener("click", () => void startCamera());
 stopButton.addEventListener("click", stopCamera);
 captureButton.addEventListener("click", captureFrame);
+autoDetectButton.addEventListener("click", detectFrozenFrame);
 resetButton.addEventListener("click", resetPoints);
 rectifyButton.addEventListener("click", rectifyAndDecode);
 cameraSelect.addEventListener("change", () => {
@@ -74,9 +81,12 @@ async function startCamera(): Promise<void> {
     video.hidden = false;
     frameCanvas.hidden = true;
     captureButton.disabled = false;
+    autoDetectButton.disabled = true;
     stopButton.disabled = false;
     startButton.textContent = "Restart camera";
-    status.textContent = `Live camera: ${video.videoWidth} × ${video.videoHeight}. Place the complete printed target in view.`;
+    prepareLiveOverlay();
+    startLiveScan();
+    status.textContent = `Live camera: ${video.videoWidth} × ${video.videoHeight}. Scanning for the complete target constellation…`;
     await refreshCameraList();
   } catch (error) {
     status.textContent = explainCameraError(error);
@@ -111,7 +121,10 @@ function captureFrame(): void {
     context.drawImage(video, 0, 0);
   });
   video.hidden = true;
-  status.textContent = "Frame frozen. Select the center of landmark 0: the circle.";
+  stopLiveScan();
+  autoDetectButton.disabled = false;
+  status.textContent =
+    "Frame frozen. Detect automatically or select the center of landmark 0: the circle.";
 }
 
 async function loadImageFile(): Promise<void> {
@@ -126,6 +139,7 @@ async function loadImageFile(): Promise<void> {
     stopTracks();
     video.srcObject = null;
     captureButton.disabled = true;
+    autoDetectButton.disabled = false;
     stopButton.disabled = true;
     startButton.textContent = "Start camera";
     prepareFrozenFrame(width, height, (context) => {
@@ -140,7 +154,7 @@ async function loadImageFile(): Promise<void> {
       originalWidth: decoded.width,
       originalHeight: decoded.height
     };
-    status.textContent = `Photo loaded at ${width} × ${height}${scale < 1 ? ` (downscaled from ${decoded.width} × ${decoded.height})` : ""}. Select landmark 0: the circle.`;
+    status.textContent = `Photo loaded at ${width} × ${height}${scale < 1 ? ` (downscaled from ${decoded.width} × ${decoded.height})` : ""}. Detect automatically or select landmark 0 manually.`;
   } catch (error) {
     status.textContent = `Unable to load photo: ${error instanceof Error ? error.message : String(error)}`;
   } finally {
@@ -162,6 +176,7 @@ function prepareFrozenFrame(
   draw(context);
   frameCanvas.hidden = false;
   corners = [];
+  liveLandmarks = [];
   lastResult = undefined;
   lastElapsedMs = undefined;
   lastTargetSize = undefined;
@@ -187,16 +202,17 @@ function drawOverlay(): void {
   const context = overlayCanvas.getContext("2d");
   if (context === null) return;
   context.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
-  if (corners.length > 1) {
+  const visiblePoints = frameCanvas.hidden ? liveLandmarks.map(({ point }) => point) : corners;
+  if (visiblePoints.length > 1) {
     context.beginPath();
-    context.moveTo(corners[0]?.x ?? 0, corners[0]?.y ?? 0);
-    corners.slice(1).forEach((point) => context.lineTo(point.x, point.y));
-    if (corners.length === landmarkIndices.length) context.closePath();
+    context.moveTo(visiblePoints[0]?.x ?? 0, visiblePoints[0]?.y ?? 0);
+    visiblePoints.slice(1).forEach((point) => context.lineTo(point.x, point.y));
+    if (visiblePoints.length === landmarkIndices.length) context.closePath();
     context.strokeStyle = "#ffb52b";
     context.lineWidth = Math.max(3, overlayCanvas.width / 400);
     context.stroke();
   }
-  corners.forEach((point, index) => {
+  visiblePoints.forEach((point, index) => {
     const radius = Math.max(14, overlayCanvas.width / 55);
     context.beginPath();
     context.arc(point.x, point.y, radius, 0, Math.PI * 2);
@@ -213,13 +229,102 @@ function drawOverlay(): void {
   });
 }
 
+function prepareLiveOverlay(): void {
+  overlayCanvas.width = video.videoWidth;
+  overlayCanvas.height = video.videoHeight;
+  liveLandmarks = [];
+  drawOverlay();
+}
+
+function startLiveScan(): void {
+  stopLiveScan();
+  const scan = (): void => {
+    if (video.hidden || video.videoWidth === 0 || video.videoHeight === 0) return;
+    if (!scanInProgress) {
+      scanInProgress = true;
+      try {
+        scanLiveFrame();
+      } finally {
+        scanInProgress = false;
+      }
+    }
+    liveScanTimer = window.setTimeout(scan, 350);
+  };
+  scan();
+}
+
+function stopLiveScan(): void {
+  if (liveScanTimer !== undefined) window.clearTimeout(liveScanTimer);
+  liveScanTimer = undefined;
+  scanInProgress = false;
+  liveLandmarks = [];
+}
+
+function scanLiveFrame(): void {
+  const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+  const width = Math.max(2, Math.round(video.videoWidth * scale));
+  const height = Math.max(2, Math.round(video.videoHeight * scale));
+  liveAnalysisCanvas.width = width;
+  liveAnalysisCanvas.height = height;
+  const context = liveAnalysisCanvas.getContext("2d", { willReadFrequently: true });
+  if (context === null) return;
+  context.drawImage(video, 0, 0, width, height);
+  const image = context.getImageData(0, 0, width, height);
+  const detection = detectClassicalTargets({
+    width,
+    height,
+    format: "rgba8",
+    data: image.data
+  })[0];
+  if (detection === undefined) {
+    if (liveLandmarks.length !== 0) {
+      liveLandmarks = [];
+      drawOverlay();
+    }
+    return;
+  }
+  liveLandmarks = detection.landmarks.map((landmark) => ({
+    ...landmark,
+    point: { x: landmark.point.x / scale, y: landmark.point.y / scale },
+    scale: landmark.scale / scale
+  }));
+  drawOverlay();
+  status.textContent = `Target constellation found (${Math.round(detection.confidence * 100)}% confidence). Move closer while keeping all six landmarks visible.`;
+}
+
+function detectFrozenFrame(): void {
+  if (frameCanvas.hidden) return;
+  const context = frameCanvas.getContext("2d", { willReadFrequently: true });
+  if (context === null) throw new Error("2D canvas is unavailable");
+  const pixels = context.getImageData(0, 0, frameCanvas.width, frameCanvas.height);
+  const detection = detectClassicalTargets({
+    width: pixels.width,
+    height: pixels.height,
+    format: "rgba8",
+    data: pixels.data
+  })[0];
+  if (detection === undefined) {
+    status.textContent =
+      "No complete target constellation was found automatically. Improve framing or use manual landmark selection.";
+    return;
+  }
+  corners = detection.landmarks
+    .slice()
+    .sort((left, right) => left.index - right.index)
+    .map(({ point }) => point);
+  drawOverlay();
+  updateCornerState();
+  status.textContent = `Constellation detected automatically (${Math.round(detection.confidence * 100)}% confidence). Decoding the rectified frame…`;
+  rectifyAndDecode();
+}
+
 function updateCornerState(): void {
   const names = [
     "landmark 0 circle",
     "landmark 1 capsule",
     "landmark 2 rounded triangle",
     "landmark 3 diamond",
-    "landmark 4 center of the crescent's implied outer circle",
+    "landmark 4 hexagon",
     "landmark 5 teardrop"
   ];
   if (corners.length < landmarkIndices.length) {
@@ -318,9 +423,11 @@ function rectifyAndDecode(): void {
 }
 
 function stopCamera(): void {
+  stopLiveScan();
   stopTracks();
   video.srcObject = null;
   captureButton.disabled = true;
+  autoDetectButton.disabled = true;
   stopButton.disabled = true;
   startButton.textContent = "Start camera";
   status.textContent = "Camera stopped.";

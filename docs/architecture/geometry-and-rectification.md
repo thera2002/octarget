@@ -17,10 +17,9 @@ Two rectification entry points are available:
 
 The webcam laboratory uses semantic points because OCTarget deliberately has no
 continuous outer border. Its guided workflow selects all six landmark centers
-in canonical order and fits an overdetermined homography. The crescent click is
-the center of its implied outer circle, not the centroid of the dark ink. The
-observations map directly to the canonical landmark definitions used by a
-future automatic detector.
+in canonical order and fits an overdetermined homography. Each observation is
+the geometric center of its filled landmark. The observations map directly to
+the canonical landmark definitions used by the automatic detector.
 
 Manual landmark selection establishes only a coarse projective transform. The
 decoder therefore performs a bounded, deterministic residual similarity search

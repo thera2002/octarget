@@ -86,7 +86,7 @@ Use a limited vocabulary of large, blur-resistant, monochrome shapes such as:
 * capsule;
 * rounded triangle;
 * diamond;
-* crescent;
+* filled hexagon;
 * semicircle;
 * thick bar;
 * rounded sector;

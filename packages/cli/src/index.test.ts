@@ -25,4 +25,29 @@ describe("CLI", () => {
     expect(writeFile.mock.calls[0]?.[1]).toContain('data-landmark="5"');
     expect(stderr).not.toHaveBeenCalled();
   });
+
+  it("renders a current target onto an A4 portrait page", async () => {
+    const writeFile = vi.fn<(path: string, content: string) => Promise<void>>().mockResolvedValue();
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const result = await runCli(
+      [
+        "encode",
+        "--profile",
+        "id",
+        "--namespace",
+        "7",
+        "--identifier",
+        "42",
+        "--page",
+        "a4",
+        "--output",
+        "target-a4.svg"
+      ],
+      { writeFile, stdout, stderr }
+    );
+    expect(result).toBe(0);
+    expect(writeFile.mock.calls[0]?.[1]).toContain('width="210mm" height="297mm"');
+    expect(stderr).not.toHaveBeenCalled();
+  });
 });

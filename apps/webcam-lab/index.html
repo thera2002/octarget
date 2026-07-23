@@ -12,9 +12,10 @@
         <p class="eyebrow">LOCAL IMAGE TEST · EXPERIMENTAL V1</p>
         <h1>Camera and photo laboratory</h1>
         <p>
-          Capture a printed target, mark all six semantic landmark centers, rectify it, and run the
-          deterministic decoder. Camera frames and uploaded photos remain in this browser unless you
-          explicitly download them.
+          Scan a printed target automatically, inspect the detected landmark constellation, and run
+          the deterministic decoder. Manual landmark selection remains available for diagnostics.
+          Camera frames and uploaded photos remain in this browser unless you explicitly download
+          them.
         </p>
       </header>
 
@@ -27,6 +28,7 @@
         </label>
         <button id="start" type="button">Start camera</button>
         <button id="capture" type="button" disabled>Freeze frame</button>
+        <button id="auto-detect" type="button" disabled>Detect and decode frame</button>
         <button id="stop" type="button" disabled>Stop camera</button>
         <label class="file-control">
           Load a photo
@@ -49,8 +51,9 @@
             ></canvas>
           </div>
           <p id="corner-instruction">
-            Landmark order: circle (0), capsule (1), rounded triangle (2), diamond (3), crescent
-            outer-circle center (4), teardrop (5).
+            Live scanning looks for the complete constellation automatically. For diagnostic manual
+            selection, use this order: circle (0), capsule (1), rounded triangle (2), diamond (3),
+            hexagon (4), teardrop (5).
           </p>
           <div class="actions">
             <button id="reset-points" type="button" disabled>Reset points</button>
@@ -96,8 +99,8 @@
       </section>
 
       <aside>
-        This tool uses manually selected landmark centers and does not claim automatic detection. Do
-        not use it for safety-critical navigation.
+        The classical live detector is an experimental local baseline. It can guide target
+        acquisition but is not yet validated for safety-critical navigation or difficult scenes.
       </aside>
     </main>
     <script type="module" src="./src/main.ts"></script>

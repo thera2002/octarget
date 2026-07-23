@@ -9,7 +9,8 @@ export default tseslint.config(
       "**/coverage/**",
       "**/*.svg",
       "eslint.config.js",
-      "vitest.config.ts"
+      "vitest.config.ts",
+      "apps/**/vite.config.ts"
     ]
   },
   eslint.configs.recommended,

@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/core" },
     { "path": "./packages/decoder" },
+    { "path": "./packages/detector" },
     { "path": "./packages/geometry" },
     { "path": "./packages/svg" },
     { "path": "./packages/vision" },
