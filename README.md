@@ -8,13 +8,17 @@ six large, asymmetric landmarks around a separate error-corrected payload field.
 > comparative camera benchmarking and must not be used as a stable archival
 > format or safety-critical navigation aid.
 
-This first iteration implements repository foundation and format generation:
+The repository currently implements Phases 0–2: foundation, format generation,
+and canonical raster decoding:
 
 - strict TypeScript packages with ESM output;
 - portable ID and compact-URL payload encoding/decoding;
 - CRC-32C, Reed–Solomon over GF(256), and deterministic spatial interleaving;
 - a canonical six-landmark layout and irregular binary payload cells;
 - deterministic, print-sized SVG output;
+- local illumination normalization and probabilistic payload-cell sampling;
+- erasure-aware canonical raster decoding;
+- reproducible PGM fixtures with recorded ground truth and digests;
 - Node.js CLI and an accessible browser preview;
 - unit, property, corruption, round-trip, and golden-output tests.
 
@@ -23,15 +27,16 @@ mobile demos are deliberately not implemented in this phase.
 
 ## Packages
 
-| Package          | Runtime             | Responsibility                                  |
-| ---------------- | ------------------- | ----------------------------------------------- |
-| `@octarget/core` | JavaScript ES2022   | Format, payloads, ECC, layout, canonical decode |
-| `@octarget/svg`  | Browser and Node.js | Deterministic SVG, Blob, and data URL output    |
-| `@octarget/cli`  | Node.js 20+         | Safe command-line file generation               |
+| Package             | Runtime             | Responsibility                                   |
+| ------------------- | ------------------- | ------------------------------------------------ |
+| `@octarget/core`    | JavaScript ES2022   | Format, payloads, ECC, layout, canonical decode  |
+| `@octarget/decoder` | JavaScript ES2022   | Rectified raster normalization and soft sampling |
+| `@octarget/svg`     | Browser and Node.js | Deterministic SVG, Blob, and data URL output     |
+| `@octarget/cli`     | Node.js 20+         | Safe command-line file generation                |
 
-`@octarget/core` has no runtime dependencies and uses no DOM or Node-specific
-API. This keeps it suitable for browsers, Node.js, workers, React Native,
-Expo JavaScript runtimes, and future native bindings.
+`@octarget/core` and `@octarget/decoder` have no runtime dependencies and use no
+DOM or Node-specific API. This keeps them suitable for browsers, Node.js,
+workers, React Native, Expo JavaScript runtimes, and future native bindings.
 
 ## Development
 
@@ -61,6 +66,19 @@ const svg = renderTargetSvg(encoded, {
 
 const decoded = decodeTargetSymbols(encoded.symbols);
 if (decoded.ok) console.log(decoded.payload);
+```
+
+An already rectified raster can be decoded directly:
+
+```ts
+import { decodeRectifiedTarget } from "@octarget/decoder";
+
+const result = decodeRectifiedTarget({
+  width: 800,
+  height: 800,
+  format: "rgba8",
+  data: frame
+});
 ```
 
 Compact URLs carry a resolver name and token, not an arbitrary URL:

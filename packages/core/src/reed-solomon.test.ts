@@ -32,4 +32,23 @@ describe("Reed–Solomon codec", () => {
     for (let index = 0; index < 6; index += 1) codeword[index] = (codeword[index] ?? 0) ^ 0x55;
     expect(() => decodeReedSolomon(codeword, 8)).toThrow();
   });
+
+  it("combines known erasures with unknown errors", () => {
+    const data = Uint8Array.from({ length: 48 }, (_, index) => (index * 37 + 11) & 0xff);
+    const codeword = encodeReedSolomon(data, 16);
+    const erasures = [1, 7, 19, 41, 55, 60];
+    const unknownErrors = [4, 33, 50, 62];
+    for (const position of [...erasures, ...unknownErrors]) {
+      codeword[position] = (codeword[position] ?? 0) ^ ((position * 13 + 5) & 0xff);
+    }
+    const decoded = decodeReedSolomon(codeword, 16, erasures);
+    expect(decoded.data).toEqual(data);
+    expect(decoded.correctedBytes).toBe(erasures.length + unknownErrors.length);
+  });
+
+  it("validates erasure locations", () => {
+    const codeword = encodeReedSolomon(Uint8Array.of(1, 2, 3), 8);
+    expect(() => decodeReedSolomon(codeword, 8, [1, 1])).toThrow(/Duplicate/);
+    expect(() => decodeReedSolomon(codeword, 8, [99])).toThrow(/Invalid/);
+  });
 });

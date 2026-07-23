@@ -1,0 +1,32 @@
+{
+  "name": "@octarget/decoder",
+  "version": "0.2.0-experimental.0",
+  "description": "Rectified raster sampling and probabilistic decoding for OCTarget",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "fixtures",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo",
+    "fixtures:generate": "node scripts/generate-fixtures.mjs",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@octarget/core": "workspace:*"
+  },
+  "license": "Apache-2.0"
+}

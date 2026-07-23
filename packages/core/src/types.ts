@@ -49,6 +49,7 @@ export interface SampledSymbol {
 
 export interface DecodeDiagnostics {
   readonly correctedBytes: number;
+  readonly erasureBytes: number;
   readonly uncertainSymbols: number;
   readonly crcValid: boolean;
 }

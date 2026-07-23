@@ -9,11 +9,13 @@ Version 0 uses systematic Reed–Solomon coding over GF(256), primitive polynomi
 | high    |           24 |                          12 |
 | maximum |           32 |                          16 |
 
-The bound assumes correctly delimited codewords and no erasure hints. Adjacent
-logical bits are dispersed through a deterministic permutation before placement.
-CRC-32C (Castagnoli) detects residual corruption and framing mistakes. CRC is
-not authentication and does not protect against intentional modification.
+With known erasures, successful recovery requires `2 × unknown errors + erasures
+≤ parity bytes`. Adjacent logical bits are dispersed through a deterministic
+permutation before placement. CRC-32C (Castagnoli) detects residual corruption
+and framing mistakes. CRC is not authentication and does not protect against
+intentional modification.
 
-The soft-symbol API currently converts calibrated probabilities to hard bits
-and reports uncertainty. Erasure-aware or soft-decision Reed–Solomon is planned
-for the canonical decoder phase and is a documented v0 implementation limit.
+The soft-symbol API uses maximum-probability hard decisions and converts only
+strongly ambiguous observations into byte erasures. It is erasure-aware, not a
+full soft-decision Reed–Solomon decoder; probability fusion should occur before
+ECC when multiple frames are available.

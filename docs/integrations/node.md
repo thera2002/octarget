@@ -14,3 +14,7 @@ await writeFile("target.svg", renderTargetSvg(target), "utf8");
 ```
 
 The CLI uses exclusive creation and will not overwrite an existing file.
+
+`@octarget/decoder` also accepts Node-owned `Uint8Array` buffers. Image-file
+parsing remains an adapter responsibility; the package deliberately avoids
+binding its API to a PNG, JPEG, webcam, or native imaging dependency.

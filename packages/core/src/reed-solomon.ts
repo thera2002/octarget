@@ -94,15 +94,18 @@ export interface ReedSolomonDecodeResult {
 }
 
 /**
- * Corrects an unknown-error Reed–Solomon codeword and returns its data portion.
+ * Corrects a Reed–Solomon codeword with optional known byte erasures and
+ * returns its data portion.
  *
  * @throws {TargetFormatError} When corruption exceeds the correction capacity.
  */
 export function decodeReedSolomon(
   received: Uint8Array,
-  parityBytes: number
+  parityBytes: number,
+  erasurePositions: readonly number[] = []
 ): ReedSolomonDecodeResult {
   validateParameters(received.length - parityBytes, parityBytes);
+  const erasures = validateErasurePositions(erasurePositions, received.length, parityBytes);
   const working = received.slice();
   const syndromes = Array.from({ length: parityBytes }, (_, index) =>
     evaluateHighOrder(working, EXP[index] ?? 0)
@@ -111,9 +114,18 @@ export function decodeReedSolomon(
     return { data: working.subarray(0, working.length - parityBytes), correctedBytes: 0 };
   }
 
-  const locator = berlekampMassey(syndromes);
-  const errorCount = locator.length - 1;
-  if (errorCount === 0 || errorCount * 2 > parityBytes) {
+  const erasureLocator = createErasureLocator(erasures, working.length);
+  const unknownLocator = berlekampMassey(
+    calculateForneySyndromes(syndromes, erasures, working.length)
+  );
+  const locator = polynomialMultiply(erasureLocator, unknownLocator);
+  const locatedCount = locator.length - 1;
+  const unknownErrorCount = locatedCount - erasures.length;
+  if (
+    locatedCount === 0 ||
+    unknownErrorCount < 0 ||
+    unknownErrorCount * 2 + erasures.length > parityBytes
+  ) {
     throw new TargetFormatError("ECC_FAILURE", "Damage exceeds Reed–Solomon capacity");
   }
 
@@ -123,15 +135,18 @@ export function decodeReedSolomon(
     const xInverse = inverse(EXP[power % FIELD_SIZE] ?? 0);
     if (evaluateLowOrder(locator, xInverse) === 0) positions.push(position);
   }
-  if (positions.length !== errorCount) {
+  if (positions.length !== locatedCount) {
     throw new TargetFormatError("ECC_FAILURE", "Could not locate all damaged bytes");
   }
 
   const magnitudes = solveMagnitudes(positions, syndromes, working.length);
+  let correctedBytes = 0;
   for (let index = 0; index < positions.length; index += 1) {
     const position = positions[index];
+    const magnitude = magnitudes[index] ?? 0;
     if (position === undefined) continue;
-    working[position] = (working[position] ?? 0) ^ (magnitudes[index] ?? 0);
+    working[position] = (working[position] ?? 0) ^ magnitude;
+    if (magnitude !== 0) correctedBytes += 1;
   }
 
   for (let index = 0; index < parityBytes; index += 1) {
@@ -141,8 +156,36 @@ export function decodeReedSolomon(
   }
   return {
     data: working.subarray(0, working.length - parityBytes),
-    correctedBytes: positions.length
+    correctedBytes
   };
+}
+
+function calculateForneySyndromes(
+  syndromes: readonly number[],
+  erasures: readonly number[],
+  codewordLength: number
+): number[] {
+  const result = [...syndromes];
+  for (const position of erasures) {
+    const location = EXP[(codewordLength - 1 - position) % FIELD_SIZE] ?? 0;
+    for (let index = 0; index < result.length - 1; index += 1) {
+      result[index] = multiply(result[index] ?? 0, location) ^ (result[index + 1] ?? 0);
+    }
+    result.pop();
+  }
+  return result;
+}
+
+function createErasureLocator(
+  erasurePositions: readonly number[],
+  codewordLength: number
+): number[] {
+  let locator: number[] = [1];
+  for (const position of erasurePositions) {
+    const location = EXP[(codewordLength - 1 - position) % FIELD_SIZE] ?? 0;
+    locator = polynomialMultiply(locator, [1, location]);
+  }
+  return locator;
 }
 
 function berlekampMassey(syndromes: readonly number[]): number[] {
@@ -235,4 +278,25 @@ function validateParameters(dataBytes: number, parityBytes: number): void {
       "Reed–Solomon requires 1–253 data bytes, 2–64 parity bytes, and ≤255 total bytes"
     );
   }
+}
+
+function validateErasurePositions(
+  positions: readonly number[],
+  codewordLength: number,
+  parityBytes: number
+): readonly number[] {
+  if (positions.length > parityBytes) {
+    throw new TargetFormatError("ECC_FAILURE", "Erasure count exceeds Reed–Solomon capacity");
+  }
+  const unique = new Set<number>();
+  for (const position of positions) {
+    if (!Number.isInteger(position) || position < 0 || position >= codewordLength) {
+      throw new TargetFormatError("INVALID_INPUT", `Invalid erasure position ${position}`);
+    }
+    if (unique.has(position)) {
+      throw new TargetFormatError("INVALID_INPUT", `Duplicate erasure position ${position}`);
+    }
+    unique.add(position);
+  }
+  return [...unique].sort((left, right) => left - right);
 }

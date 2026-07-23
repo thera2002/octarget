@@ -56,6 +56,12 @@ importers:
 
   packages/core: {}
 
+  packages/decoder:
+    dependencies:
+      "@octarget/core":
+        specifier: workspace:*
+        version: link:../core
+
   packages/svg:
     dependencies:
       "@octarget/core":

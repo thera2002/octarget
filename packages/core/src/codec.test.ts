@@ -59,6 +59,34 @@ describe("OCTarget codec", () => {
     if (decoded.ok) expect(decoded.payload.identifier).toBe(987_654_321n);
   });
 
+  it("uses uncertain soft symbols as byte erasures", () => {
+    const encoded = encodeTarget({
+      payload: { type: "id", namespace: 4, identifier: 555n },
+      errorCorrection: "high"
+    });
+    const samples = Array.from(encoded.symbols, (bit, index) => ({
+      index,
+      probabilityZero: bit === 0 ? 0.98 : 0.02,
+      probabilityOne: bit === 1 ? 0.98 : 0.02,
+      confidence: 0.96
+    }));
+    for (let index = 80; index < 88; index += 1) {
+      const original = encoded.symbols[index] ?? 0;
+      samples[index] = {
+        index,
+        probabilityZero: original === 0 ? 0.49 : 0.51,
+        probabilityOne: original === 1 ? 0.49 : 0.51,
+        confidence: 0.1
+      };
+    }
+    const decoded = decodeTargetProbabilities(samples);
+    expect(decoded.ok).toBe(true);
+    if (decoded.ok) {
+      expect(decoded.payload).toEqual({ type: "id", namespace: 4, identifier: 555n });
+      expect(decoded.diagnostics.erasureBytes).toBeGreaterThan(0);
+    }
+  });
+
   it("recovers from localized symbol damage within the high-ECC budget", () => {
     const encoded = encodeTarget({
       payload: { type: "id", namespace: 99, identifier: 0x1234_5678_9abcn },

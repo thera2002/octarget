@@ -26,8 +26,9 @@ future camera adapters ──> vision + tracking
 
 Dependencies only point toward portable packages. `core` owns the binary format
 and canonical layout but has no rendering, camera, framework, filesystem, or
-network behavior. `svg` renders an already encoded target. `cli` supplies Node
-I/O through an injected interface, which also makes it testable.
+network behavior. `decoder` owns rectified raster normalization and soft symbol
+sampling. `svg` renders an already encoded target. `cli` supplies Node I/O
+through an injected interface, which also makes it testable.
 
 The target name is concentrated in package metadata, constants, documentation,
 and family bytes so it can be replaced deliberately in a future format version.

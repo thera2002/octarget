@@ -105,6 +105,14 @@ export function encodeTarget(input: EncodeTargetInput): EncodedTarget {
  * native JavaScript errors.
  */
 export function decodeTargetSymbols(symbols: Uint8Array): DecodeResult {
+  return decodeTargetBits(symbols);
+}
+
+function decodeTargetBits(
+  symbols: Uint8Array,
+  uncertainMask?: Uint8Array,
+  uncertainSymbolCount = 0
+): DecodeResult {
   try {
     if (symbols.length < HEADER_SYMBOLS + 8) {
       throw new TargetFormatError("INVALID_LENGTH", "Too few symbols for an OCTarget");
@@ -112,16 +120,25 @@ export function decodeTargetSymbols(symbols: Uint8Array): DecodeResult {
     const header = majorityHeader(symbols.subarray(0, HEADER_SYMBOLS));
     const { profile, errorCorrection, codewordLength } = parseHeader(header);
     const required = HEADER_SYMBOLS + codewordLength * 8;
-    if (symbols.length !== required) {
+    if (symbols.length < required) {
       throw new TargetFormatError(
         "INVALID_LENGTH",
         `Header declares ${required} symbols, received ${symbols.length}`
       );
     }
-    const spatialBits = symbols.subarray(HEADER_SYMBOLS);
+    const spatialBits = symbols.subarray(HEADER_SYMBOLS, required);
     const bits = deinterleave(spatialBits, interleaverSeed(profile, errorCorrection));
+    const erasurePositions =
+      uncertainMask === undefined
+        ? []
+        : byteErasures(
+            deinterleave(
+              uncertainMask.subarray(HEADER_SYMBOLS, required),
+              interleaverSeed(profile, errorCorrection)
+            )
+          );
     const codeword = bitsToBytes(bits);
-    const corrected = decodeReedSolomon(codeword, PARITY_BYTES[errorCorrection]);
+    const corrected = decodeReedSolomon(codeword, PARITY_BYTES[errorCorrection], erasurePositions);
     const payload = parsePacket(corrected.data, profile, errorCorrection);
     return {
       ok: true,
@@ -130,7 +147,8 @@ export function decodeTargetSymbols(symbols: Uint8Array): DecodeResult {
       formatVersion: FORMAT_VERSION,
       diagnostics: {
         correctedBytes: corrected.correctedBytes,
-        uncertainSymbols: 0,
+        erasureBytes: erasurePositions.length,
+        uncertainSymbols: uncertainSymbolCount,
         crcValid: true
       }
     };
@@ -160,6 +178,7 @@ export function decodeTargetProbabilities(samples: readonly SampledSymbol[]): De
   }
   const sorted = [...samples].sort((left, right) => left.index - right.index);
   const bits = new Uint8Array(sorted.length);
+  const uncertainMask = new Uint8Array(sorted.length);
   let uncertain = 0;
   for (let index = 0; index < sorted.length; index += 1) {
     const sample = sorted[index];
@@ -175,17 +194,17 @@ export function decodeTargetProbabilities(samples: readonly SampledSymbol[]): De
       };
     }
     bits[index] = sample.probabilityOne > sample.probabilityZero ? 1 : 0;
-    if (sample.confidence < 0.6 || Math.abs(sample.probabilityOne - sample.probabilityZero) < 0.2) {
+    if (sample.confidence < 0.7 || Math.abs(sample.probabilityOne - sample.probabilityZero) < 0.3) {
       uncertain += 1;
     }
+    if (
+      sample.confidence < 0.65 ||
+      Math.abs(sample.probabilityOne - sample.probabilityZero) < 0.25
+    ) {
+      uncertainMask[index] = 1;
+    }
   }
-  const result = decodeTargetSymbols(bits);
-  return result.ok
-    ? {
-        ...result,
-        diagnostics: { ...result.diagnostics, uncertainSymbols: uncertain }
-      }
-    : result;
+  return decodeTargetBits(bits, uncertainMask, uncertain);
 }
 
 function serializePayload(payload: TargetPayload): Uint8Array {
@@ -373,6 +392,20 @@ function bitsToBytes(bits: Uint8Array): Uint8Array {
     bytes[byteIndex] = (bytes[byteIndex] ?? 0) | ((bits[index] ?? 0) << (7 - (index % 8)));
   }
   return bytes;
+}
+
+function byteErasures(bitMask: Uint8Array): readonly number[] {
+  if (bitMask.length % 8 !== 0) {
+    throw new TargetFormatError("INVALID_LENGTH", "Erasure mask is not byte-aligned");
+  }
+  const positions: number[] = [];
+  for (let byteIndex = 0; byteIndex < bitMask.length / 8; byteIndex += 1) {
+    const start = byteIndex * 8;
+    if (bitMask.subarray(start, start + 8).some((value) => value !== 0)) {
+      positions.push(byteIndex);
+    }
+  }
+  return positions;
 }
 
 function interleaverSeed(profile: PayloadProfile, ecc: ErrorCorrectionLevel): number {
