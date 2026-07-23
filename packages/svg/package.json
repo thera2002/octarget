@@ -1,0 +1,26 @@
+{
+  "name": "@octarget/svg",
+  "version": "0.1.0-experimental.0",
+  "description": "Deterministic SVG renderer for OCTarget",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@octarget/core": "workspace:*"
+  },
+  "license": "Apache-2.0"
+}

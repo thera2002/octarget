@@ -1,0 +1,7 @@
+AGENTS.md
+docs/initial-prompt.md
+examples/*.svg
+**/dist/
+**/.typecheck/
+coverage/
+node_modules/

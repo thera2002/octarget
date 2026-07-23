@@ -1,0 +1,20 @@
+{
+  "name": "@octarget/web-preview",
+  "version": "0.1.0-experimental.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b && vite build",
+    "clean": "rm -rf dist .typecheck tsconfig.tsbuildinfo",
+    "dev": "vite",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@octarget/core": "workspace:*",
+    "@octarget/svg": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "^7.0.6"
+  }
+}
