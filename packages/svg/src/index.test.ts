@@ -26,7 +26,7 @@ describe("SVG renderer", () => {
     ).toBe(first);
   });
 
-  it("matches the v0 golden digest", () => {
+  it("matches the v1 golden digest", () => {
     const svg = renderTargetSvg(target, {
       physicalWidthMm: 180,
       includeHumanLabel: true,
@@ -34,7 +34,7 @@ describe("SVG renderer", () => {
       includeMetadata: true
     });
     expect(createHash("sha256").update(svg).digest("hex")).toBe(
-      "4f96d621ed08d79767f0d9baa81ffbc75169055a6173a627f4f8736274033a29"
+      "60e7ec14b9082883732c9b5d2cf4d2f7c2732dd11e1d73a5bd44b15c8a85fe51"
     );
   });
 

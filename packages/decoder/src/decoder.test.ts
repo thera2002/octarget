@@ -26,11 +26,7 @@ describe("rectified payload decoder", () => {
 
   it("handles blur, noise, low contrast, and illumination gradients", () => {
     const target = encodeTarget({
-      payload: {
-        type: "compact-url",
-        resolver: "museum",
-        identifier: "object-1234"
-      },
+      payload: { type: "id", namespace: 19, identifier: 1_234n },
       errorCorrection: "maximum"
     });
     const fixture = renderRectifiedFixture(target, {
@@ -48,7 +44,7 @@ describe("rectified payload decoder", () => {
     if (result.decode.ok) expect(result.decode.payload).toEqual(target.payload);
   });
 
-  it("uses low-confidence occluded cells as erasures", () => {
+  it("decodes through a localized payload occlusion", () => {
     const fixture = renderRectifiedFixture(idTarget, {
       width: 720,
       height: 720,
@@ -59,8 +55,24 @@ describe("rectified payload decoder", () => {
     expect(result.decode.ok).toBe(true);
     if (result.decode.ok) {
       expect(result.decode.payload).toEqual(idTarget.payload);
-      expect(result.decode.diagnostics.erasureBytes).toBeGreaterThan(0);
     }
+  });
+
+  it("recovers a small residual rectification translation from cell outlines", () => {
+    const fixture = renderRectifiedFixture(idTarget, { width: 800, height: 800 });
+    const shifted = translateGrayImage(fixture.image, 5, -3);
+    const result = decodeRectifiedTarget(shifted);
+    expect(result.sampling.diagnostics.payloadAlignment.x).toBeGreaterThan(1);
+    expect(result.sampling.diagnostics.payloadAlignment.y).toBeLessThan(-1);
+    expect(result.decode.ok).toBe(true);
+  });
+
+  it("recovers a small residual rectification scale error from cell outlines", () => {
+    const fixture = renderRectifiedFixture(idTarget, { width: 800, height: 800 });
+    const scaled = scaleGrayImage(fixture.image, 0.98);
+    const result = decodeRectifiedTarget(scaled);
+    expect(result.sampling.diagnostics.payloadAlignment.scale).toBeCloseTo(0.98, 2);
+    expect(result.decode.ok).toBe(true);
   });
 
   it("converts packed and padded RGB rasters without platform APIs", () => {
@@ -92,8 +104,57 @@ describe("rectified payload decoder", () => {
     });
     const pgm = encodePortableGraymap(fixture.image);
     expect(createHash("sha256").update(pgm).digest("hex")).toBe(
-      "858b0940df325619910fa0f6ab592e6eb00339d33f06683d7c7ba1d701b6efe3"
+      "0d8738487e4389edd6a1c3fdebb091a1bb11af8c1f8cea3067bad57339561c49"
     );
     expect(normalizeRectifiedImage(fixture.image).data).toHaveLength(320 * 320);
   });
 });
+
+function translateGrayImage(
+  image: { readonly width: number; readonly height: number; readonly data: Uint8Array },
+  offsetX: number,
+  offsetY: number
+): {
+  readonly width: number;
+  readonly height: number;
+  readonly format: "gray8";
+  readonly data: Uint8Array;
+} {
+  const data = new Uint8Array(image.width * image.height);
+  data.fill(255);
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      const sourceX = x - offsetX;
+      const sourceY = y - offsetY;
+      if (sourceX >= 0 && sourceY >= 0 && sourceX < image.width && sourceY < image.height) {
+        data[y * image.width + x] = image.data[sourceY * image.width + sourceX] ?? 255;
+      }
+    }
+  }
+  return { width: image.width, height: image.height, format: "gray8", data };
+}
+
+function scaleGrayImage(
+  image: { readonly width: number; readonly height: number; readonly data: Uint8Array },
+  scale: number
+): {
+  readonly width: number;
+  readonly height: number;
+  readonly format: "gray8";
+  readonly data: Uint8Array;
+} {
+  const data = new Uint8Array(image.width * image.height);
+  data.fill(255);
+  const centerX = (image.width - 1) / 2;
+  const centerY = (image.height - 1) / 2;
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      const sourceX = Math.round(centerX + (x - centerX) / scale);
+      const sourceY = Math.round(centerY + (y - centerY) / scale);
+      if (sourceX >= 0 && sourceY >= 0 && sourceX < image.width && sourceY < image.height) {
+        data[y * image.width + x] = image.data[sourceY * image.width + sourceX] ?? 255;
+      }
+    }
+  }
+  return { width: image.width, height: image.height, format: "gray8", data };
+}

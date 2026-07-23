@@ -41,6 +41,11 @@ export interface SamplingOptions extends NormalizationOptions {
   readonly backgroundInnerScale?: number;
   /** Outer background radius relative to each cell size. Default: 2.15. */
   readonly backgroundOuterScale?: number;
+  /**
+   * Largest translation, in output pixels, considered when aligning the known
+   * cell outlines after perspective rectification. Default: 8.
+   */
+  readonly alignmentSearchRadius?: number;
 }
 
 export interface SamplingDiagnostics {
@@ -49,6 +54,14 @@ export interface SamplingDiagnostics {
   readonly globalContrast: number;
   readonly meanConfidence: number;
   readonly lowConfidenceSymbols: number;
+  /** Similarity correction applied to canonical cells after rectification. */
+  readonly payloadAlignment: {
+    readonly x: number;
+    readonly y: number;
+    readonly scale: number;
+  };
+  /** Mean normalized darkness observed on expected cell outlines. */
+  readonly outlineContrast: number;
 }
 
 export interface SamplingResult {

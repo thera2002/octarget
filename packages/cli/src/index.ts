@@ -56,7 +56,7 @@ export async function runCli(arguments_: readonly string[], io: CliIo): Promise<
     };
     const target = encodeTarget(input);
     await io.writeFile(output, renderTargetSvg(target, renderOptions));
-    io.stdout(`Wrote experimental OCTarget v0 to ${output}\n`);
+    io.stdout(`Wrote experimental OCTarget v1 to ${output}\n`);
     return 0;
   } catch (error) {
     io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
@@ -134,7 +134,7 @@ function unsignedBigInt(value: string, name: string): bigint {
   }
 }
 
-export const HELP = `OCTarget experimental v0 encoder
+export const HELP = `OCTarget experimental v1 encoder
 
 Usage:
   octarget encode --profile id --namespace <0..65535> --identifier <uint64> [options]

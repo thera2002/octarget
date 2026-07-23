@@ -4,4 +4,9 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 apps/web-preview/generated/
-apps/web-preview/.typecheck/
+**/.typecheck/
+examples/octarget-webcam-frame*.png
+examples/octarget-webcam-frame*.rgba
+examples/octarget-webcam-report*.json
+examples/target-photo*.jpg
+examples/target-photo*.jpeg

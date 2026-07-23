@@ -19,15 +19,16 @@ applications ──> cli / web preview
                      │
                      v
                    svg ──> core
-                             ^
-future vision ──> geometry ──┘
-future camera adapters ──> vision + tracking
+                            ^
+camera adapters ──> vision + geometry ──> decoder
+future detector / tracking ──────────────┘
 ```
 
 Dependencies only point toward portable packages. `core` owns the binary format
 and canonical layout but has no rendering, camera, framework, filesystem, or
 network behavior. `decoder` owns rectified raster normalization and soft symbol
-sampling. `svg` renders an already encoded target. `cli` supplies Node I/O
+sampling. `geometry` and `vision` own projective estimation and raster
+rectification. `svg` renders an already encoded target. `cli` supplies Node I/O
 through an injected interface, which also makes it testable.
 
 The target name is concentrated in package metadata, constants, documentation,

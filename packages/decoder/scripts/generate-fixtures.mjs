@@ -16,13 +16,9 @@ const definitions = [
     options: { width: 480, height: 480, seed: 1 }
   },
   {
-    name: "compact-museum-object-1234-degraded",
+    name: "id-namespace-19-identifier-1234-degraded",
     target: encodeTarget({
-      payload: {
-        type: "compact-url",
-        resolver: "museum",
-        identifier: "object-1234"
-      },
+      payload: { type: "id", namespace: 19, identifier: 1234n },
       errorCorrection: "maximum"
     }),
     options: {
@@ -62,6 +58,6 @@ for (const definition of definitions) {
 }
 await writeFile(
   new URL("../fixtures/manifest.json", import.meta.url),
-  `${JSON.stringify({ format: "octarget-rectified-fixtures-v0", fixtures: manifest }, null, 2)}\n`,
+  `${JSON.stringify({ format: "octarget-rectified-fixtures-v1", fixtures: manifest }, null, 2)}\n`,
   "utf8"
 );

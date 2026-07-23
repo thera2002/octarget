@@ -8,7 +8,6 @@ import {
   utf8Encode
 } from "./bytes.js";
 import { crc32c, crc32cBytes } from "./crc32c.js";
-import { deinterleave, interleave } from "./interleave.js";
 import { MAX_PAYLOAD_SYMBOLS } from "./layout.js";
 import { decodeReedSolomon, encodeReedSolomon } from "./reed-solomon.js";
 import {
@@ -31,6 +30,7 @@ const FAMILY = Uint8Array.of(0x4f, 0x43); // ASCII "OC"
 const HEADER_BITS = 18;
 const HEADER_REPETITIONS = 3;
 const HEADER_SYMBOLS = HEADER_BITS * HEADER_REPETITIONS;
+const HEADER_REGION_SYMBOLS = 56;
 const MAX_RESOLVER_BYTES = 12;
 const MAX_COMPACT_IDENTIFIER_BYTES = 24;
 
@@ -44,9 +44,9 @@ const ECC_CODE: Readonly<Record<ErrorCorrectionLevel, number>> = {
   maximum: 2
 };
 const PARITY_BYTES: Readonly<Record<ErrorCorrectionLevel, number>> = {
-  medium: 16,
-  high: 24,
-  maximum: 32
+  medium: 12,
+  high: 16,
+  maximum: 17
 };
 
 /**
@@ -63,6 +63,12 @@ export function encodeTarget(input: EncodeTargetInput): EncodedTarget {
       `Profile ${profile} does not match payload type ${input.payload.type}`
     );
   }
+  if (profile !== "id") {
+    throw new TargetFormatError(
+      "UNSUPPORTED_PROFILE",
+      "OCTarget v1 close-range detail profiles are not implemented"
+    );
+  }
   const errorCorrection = input.errorCorrection ?? "high";
   const payloadBytes = serializePayload(input.payload);
   const packetWithoutCrc = concatBytes(
@@ -76,12 +82,15 @@ export function encodeTarget(input: EncodeTargetInput): EncodedTarget {
   const codeword = encodeReedSolomon(packet, parityByteLength);
   const header = createHeader(profile, errorCorrection, codeword.length);
   const dataBits = bytesToBits(codeword);
-  const seed = interleaverSeed(profile, errorCorrection);
-  const symbols = concatBytes(repeatBits(header, HEADER_REPETITIONS), interleave(dataBits, seed));
+  const symbols = concatBytes(
+    repeatBits(header, HEADER_REPETITIONS),
+    new Uint8Array(HEADER_REGION_SYMBOLS - HEADER_SYMBOLS),
+    dataBits
+  );
   if (symbols.length > MAX_PAYLOAD_SYMBOLS) {
     throw new TargetFormatError(
       "CAPACITY_EXCEEDED",
-      `Encoded target requires ${symbols.length} cells; v0 supports ${MAX_PAYLOAD_SYMBOLS}`
+      `Encoded target requires ${symbols.length} cells; v1 supports ${MAX_PAYLOAD_SYMBOLS}`
     );
   }
   return {
@@ -110,7 +119,7 @@ export function decodeTargetSymbols(symbols: Uint8Array): DecodeResult {
 
 function decodeTargetBits(
   symbols: Uint8Array,
-  uncertainMask?: Uint8Array,
+  erasurePositions: readonly number[] = [],
   uncertainSymbolCount = 0
 ): DecodeResult {
   try {
@@ -119,24 +128,14 @@ function decodeTargetBits(
     }
     const header = majorityHeader(symbols.subarray(0, HEADER_SYMBOLS));
     const { profile, errorCorrection, codewordLength } = parseHeader(header);
-    const required = HEADER_SYMBOLS + codewordLength * 8;
+    const required = HEADER_REGION_SYMBOLS + codewordLength * 8;
     if (symbols.length < required) {
       throw new TargetFormatError(
         "INVALID_LENGTH",
         `Header declares ${required} symbols, received ${symbols.length}`
       );
     }
-    const spatialBits = symbols.subarray(HEADER_SYMBOLS, required);
-    const bits = deinterleave(spatialBits, interleaverSeed(profile, errorCorrection));
-    const erasurePositions =
-      uncertainMask === undefined
-        ? []
-        : byteErasures(
-            deinterleave(
-              uncertainMask.subarray(HEADER_SYMBOLS, required),
-              interleaverSeed(profile, errorCorrection)
-            )
-          );
+    const bits = symbols.subarray(HEADER_REGION_SYMBOLS, required);
     const codeword = bitsToBytes(bits);
     const corrected = decodeReedSolomon(codeword, PARITY_BYTES[errorCorrection], erasurePositions);
     const payload = parsePacket(corrected.data, profile, errorCorrection);
@@ -178,7 +177,7 @@ export function decodeTargetProbabilities(samples: readonly SampledSymbol[]): De
   }
   const sorted = [...samples].sort((left, right) => left.index - right.index);
   const bits = new Uint8Array(sorted.length);
-  const uncertainMask = new Uint8Array(sorted.length);
+  const byteUncertainty = new Map<number, number>();
   let uncertain = 0;
   for (let index = 0; index < sorted.length; index += 1) {
     const sample = sorted[index];
@@ -197,14 +196,29 @@ export function decodeTargetProbabilities(samples: readonly SampledSymbol[]): De
     if (sample.confidence < 0.7 || Math.abs(sample.probabilityOne - sample.probabilityZero) < 0.3) {
       uncertain += 1;
     }
-    if (
-      sample.confidence < 0.65 ||
-      Math.abs(sample.probabilityOne - sample.probabilityZero) < 0.25
-    ) {
-      uncertainMask[index] = 1;
+    const isErasureCandidate =
+      sample.confidence < 0.65 || Math.abs(sample.probabilityOne - sample.probabilityZero) < 0.25;
+    if (isErasureCandidate && index >= HEADER_REGION_SYMBOLS) {
+      const byteIndex = Math.floor((index - HEADER_REGION_SYMBOLS) / 8);
+      const score =
+        2 - sample.confidence - Math.abs(sample.probabilityOne - sample.probabilityZero);
+      byteUncertainty.set(byteIndex, Math.max(byteUncertainty.get(byteIndex) ?? 0, score));
     }
   }
-  return decodeTargetBits(bits, uncertainMask, uncertain);
+  const rankedErasures = [...byteUncertainty.entries()]
+    .sort((left, right) => right[1] - left[1] || left[0] - right[0])
+    .map(([byteIndex]) => byteIndex);
+  const attemptSizes = [...new Set([Math.min(16, rankedErasures.length), 12, 8, 4])].filter(
+    (size) => size <= rankedErasures.length
+  );
+  let failure: DecodeResult = decodeTargetBits(bits, [], uncertain);
+  if (failure.ok) return failure;
+  for (const size of attemptSizes) {
+    const result = decodeTargetBits(bits, rankedErasures.slice(0, size), uncertain);
+    if (result.ok) return result;
+    failure = result;
+  }
+  return failure;
 }
 
 function serializePayload(payload: TargetPayload): Uint8Array {
@@ -392,24 +406,6 @@ function bitsToBytes(bits: Uint8Array): Uint8Array {
     bytes[byteIndex] = (bytes[byteIndex] ?? 0) | ((bits[index] ?? 0) << (7 - (index % 8)));
   }
   return bytes;
-}
-
-function byteErasures(bitMask: Uint8Array): readonly number[] {
-  if (bitMask.length % 8 !== 0) {
-    throw new TargetFormatError("INVALID_LENGTH", "Erasure mask is not byte-aligned");
-  }
-  const positions: number[] = [];
-  for (let byteIndex = 0; byteIndex < bitMask.length / 8; byteIndex += 1) {
-    const start = byteIndex * 8;
-    if (bitMask.subarray(start, start + 8).some((value) => value !== 0)) {
-      positions.push(byteIndex);
-    }
-  }
-  return positions;
-}
-
-function interleaverSeed(profile: PayloadProfile, ecc: ErrorCorrectionLevel): number {
-  return 0x4f43 + FORMAT_VERSION * 131 + PROFILE_CODE[profile] * 17 + ECC_CODE[ecc] * 29;
 }
 
 function isProbability(value: number): boolean {

@@ -1,4 +1,4 @@
-export const FORMAT_VERSION = 0 as const;
+export const FORMAT_VERSION = 1 as const;
 export const FORMAT_STATUS = "experimental" as const;
 
 export type PayloadProfile = "id" | "compact-url";

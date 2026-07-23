@@ -2,6 +2,7 @@ import {
   CANONICAL_SIZE,
   MAX_PAYLOAD_SYMBOLS,
   createPayloadCellLayout,
+  type PayloadCellDefinition,
   type SampledSymbol
 } from "@octarget/core";
 import { normalizeRectifiedImage, percentile, toGrayscale } from "./image.js";
@@ -31,6 +32,8 @@ export function sampleRectifiedPayload(
   const scaleX = (normalized.width - 1) / CANONICAL_SIZE;
   const scaleY = (normalized.height - 1) / CANONICAL_SIZE;
   const radiusScale = Math.min(scaleX, scaleY);
+  const alignment = findPayloadAlignment(normalized, cells, radiusScale, options);
+  const alignedRadiusScale = radiusScale * alignment.scale;
   const centerScale = options.centerRadiusScale ?? 0.42;
   const backgroundInnerScale = options.backgroundInnerScale ?? 1.45;
   const backgroundOuterScale = options.backgroundOuterScale ?? 2.15;
@@ -39,18 +42,29 @@ export function sampleRectifiedPayload(
   let lowConfidenceSymbols = 0;
 
   for (const cell of cells) {
-    const centerX = cell.center.x * scaleX;
-    const centerY = cell.center.y * scaleY;
-    const centerRadius = Math.max(0.75, cell.size * radiusScale * centerScale);
+    const imageCenterX = (normalized.width - 1) / 2;
+    const imageCenterY = (normalized.height - 1) / 2;
+    const centerX =
+      imageCenterX + (cell.center.x * scaleX - imageCenterX) * alignment.scale + alignment.x;
+    const centerY =
+      imageCenterY + (cell.center.y * scaleY - imageCenterY) * alignment.scale + alignment.y;
+    const centerRadius = Math.max(0.75, cell.size * alignedRadiusScale * centerScale);
     const backgroundInner = Math.max(
       centerRadius + 0.5,
-      cell.size * radiusScale * backgroundInnerScale
+      cell.size * alignedRadiusScale * backgroundInnerScale
     );
     const backgroundOuter = Math.max(
       backgroundInner + 0.75,
-      cell.size * radiusScale * backgroundOuterScale
+      cell.size * alignedRadiusScale * backgroundOuterScale
     );
-    const centerValues = collectDisk(normalized, centerX, centerY, 0, centerRadius);
+    const centerValues = collectPrimitiveCore(
+      normalized,
+      cell,
+      centerX,
+      centerY,
+      alignedRadiusScale,
+      centerScale
+    );
     const backgroundValues = collectDisk(
       normalized,
       centerX,
@@ -82,9 +96,193 @@ export function sampleRectifiedPayload(
     globalWhitePoint: white,
     globalContrast: contrast,
     meanConfidence: samples.length === 0 ? 0 : confidenceTotal / samples.length,
-    lowConfidenceSymbols
+    lowConfidenceSymbols,
+    payloadAlignment: { x: alignment.x, y: alignment.y, scale: alignment.scale },
+    outlineContrast: alignment.outlineContrast
   };
   return { samples, normalizedImage: normalized, diagnostics };
+}
+
+interface PayloadAlignment {
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+  readonly outlineContrast: number;
+}
+
+/**
+ * Finds a small residual translation using the outline shared by both binary
+ * cell states. This is independent of encoded payload values, so it corrects
+ * manual landmark localization error without making a decoding assumption.
+ */
+function findPayloadAlignment(
+  image: GrayImage,
+  cells: ReturnType<typeof createPayloadCellLayout>,
+  radiusScale: number,
+  options: SamplingOptions
+): PayloadAlignment {
+  const radius = options.alignmentSearchRadius ?? Math.max(2, Math.round(radiusScale * 10));
+  if (!Number.isInteger(radius) || radius < 0 || radius > 32) {
+    throw new RangeError("alignmentSearchRadius must be an integer from 0 through 32");
+  }
+  const baselineContrast = alignmentScore(image, cells, radiusScale, 1, 0, 0);
+  const initial = searchTranslation(image, cells, radiusScale, 1, radius);
+  let bestScale = 1;
+  let bestScaleScore = initial.outlineContrast;
+  for (let step = -4; step <= 4; step += 1) {
+    const scale = 1 + step * 0.01;
+    const score = alignmentScore(image, cells, radiusScale, scale, initial.x, initial.y);
+    if (score > bestScaleScore) {
+      bestScale = scale;
+      bestScaleScore = score;
+    }
+  }
+  const best = searchTranslation(image, cells, radiusScale, bestScale, radius);
+  // A tiny score improvement is usually raster quantization, not a meaningful
+  // correction. Retaining the manual homography in that case preserves exact
+  // synthetic and high-resolution captures.
+  return best.outlineContrast - baselineContrast >= 0.025
+    ? best
+    : { x: 0, y: 0, scale: 1, outlineContrast: baselineContrast };
+}
+
+function searchTranslation(
+  image: GrayImage,
+  cells: ReturnType<typeof createPayloadCellLayout>,
+  radiusScale: number,
+  scale: number,
+  radius: number
+): PayloadAlignment {
+  let best: PayloadAlignment = { x: 0, y: 0, scale, outlineContrast: -1 };
+  for (let y = -radius; y <= radius; y += 1) {
+    for (let x = -radius; x <= radius; x += 1) {
+      const score = alignmentScore(image, cells, radiusScale, scale, x, y);
+      const magnitude = Math.abs(x) + Math.abs(y);
+      const bestMagnitude = Math.abs(best.x) + Math.abs(best.y);
+      if (
+        score > best.outlineContrast + 1e-9 ||
+        (Math.abs(score - best.outlineContrast) <= 1e-9 && magnitude < bestMagnitude)
+      ) {
+        best = { x, y, scale, outlineContrast: score };
+      }
+    }
+  }
+  return best;
+}
+
+function alignmentScore(
+  image: GrayImage,
+  cells: ReturnType<typeof createPayloadCellLayout>,
+  radiusScale: number,
+  scale: number,
+  offsetX: number,
+  offsetY: number
+): number {
+  let totalDarkness = 0;
+  let count = 0;
+  const imageCenterX = (image.width - 1) / 2;
+  const imageCenterY = (image.height - 1) / 2;
+  for (const cell of cells) {
+    const baseX = cell.center.x * ((image.width - 1) / CANONICAL_SIZE);
+    const baseY = cell.center.y * ((image.height - 1) / CANONICAL_SIZE);
+    for (const point of outlinePoints(cell)) {
+      const x =
+        imageCenterX + (baseX - imageCenterX) * scale + point.x * radiusScale * scale + offsetX;
+      const y =
+        imageCenterY + (baseY - imageCenterY) * scale + point.y * radiusScale * scale + offsetY;
+      totalDarkness += 1 - sampleBilinear(image, x, y) / 255;
+      count += 1;
+    }
+  }
+  return count === 0 ? 0 : totalDarkness / count;
+}
+
+function collectPrimitiveCore(
+  image: GrayImage,
+  cell: PayloadCellDefinition,
+  centerX: number,
+  centerY: number,
+  radiusScale: number,
+  coreScale: number
+): number[] {
+  const values: number[] = [];
+  const extent = Math.max(1, Math.ceil(cell.size * radiusScale * coreScale));
+  const rotation = (cell.rotation * Math.PI) / 180;
+  const cosine = Math.cos(rotation);
+  const sine = Math.sin(rotation);
+  for (let y = -extent; y <= extent; y += 1) {
+    for (let x = -extent; x <= extent; x += 1) {
+      const localX = (x * cosine + y * sine) / radiusScale;
+      const localY = (-x * sine + y * cosine) / radiusScale;
+      if (insidePrimitive(cell.primitive, localX, localY, cell.size * coreScale)) {
+        values.push(sampleBilinear(image, centerX + x, centerY + y));
+      }
+    }
+  }
+  return values;
+}
+
+function outlinePoints(
+  cell: PayloadCellDefinition
+): readonly { readonly x: number; readonly y: number }[] {
+  const radius = cell.size * 0.84;
+  const angle = (cell.rotation * Math.PI) / 180;
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  const local =
+    cell.primitive === "capsule"
+      ? [
+          { x: cell.size * 1.08, y: 0 },
+          { x: -cell.size * 1.08, y: 0 },
+          { x: cell.size * 0.68, y: cell.size * 0.43 },
+          { x: cell.size * 0.68, y: -cell.size * 0.43 },
+          { x: -cell.size * 0.68, y: cell.size * 0.43 },
+          { x: -cell.size * 0.68, y: -cell.size * 0.43 }
+        ]
+      : Array.from({ length: 8 }, (_, index) => {
+          const theta = (index * Math.PI) / 4;
+          const factor =
+            cell.primitive === "diamond"
+              ? 1 / (Math.abs(Math.cos(theta)) + Math.abs(Math.sin(theta)))
+              : 1;
+          return { x: Math.cos(theta) * radius * factor, y: Math.sin(theta) * radius * factor };
+        });
+  return local.map((point) => ({
+    x: point.x * cosine - point.y * sine,
+    y: point.x * sine + point.y * cosine
+  }));
+}
+
+function insidePrimitive(
+  primitive: PayloadCellDefinition["primitive"],
+  x: number,
+  y: number,
+  size: number
+): boolean {
+  if (size <= 0) return false;
+  if (primitive === "circle") return x * x + y * y <= size * size;
+  if (primitive === "diamond") return Math.abs(x) + Math.abs(y) <= size;
+  const halfHeight = size * 0.55;
+  const straightHalfWidth = size * 0.75;
+  const horizontalDistance = Math.max(0, Math.abs(x) - straightHalfWidth);
+  return horizontalDistance * horizontalDistance + y * y <= halfHeight * halfHeight;
+}
+
+function sampleBilinear(image: GrayImage, x: number, y: number): number {
+  if (x < 0 || y < 0 || x > image.width - 1 || y > image.height - 1) return 255;
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const x1 = Math.min(image.width - 1, x0 + 1);
+  const y1 = Math.min(image.height - 1, y0 + 1);
+  const horizontal = x - x0;
+  const vertical = y - y0;
+  const topLeft = image.data[y0 * image.width + x0] ?? 255;
+  const topRight = image.data[y0 * image.width + x1] ?? 255;
+  const bottomLeft = image.data[y1 * image.width + x0] ?? 255;
+  const bottomRight = image.data[y1 * image.width + x1] ?? 255;
+  const top = topLeft + (topRight - topLeft) * horizontal;
+  const bottom = bottomLeft + (bottomRight - bottomLeft) * horizontal;
+  return top + (bottom - top) * vertical;
 }
 
 function collectDisk(

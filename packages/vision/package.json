@@ -1,0 +1,30 @@
+{
+  "name": "@octarget/vision",
+  "version": "0.3.0-experimental.0",
+  "description": "Platform-neutral perspective rectification for OCTarget",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@octarget/geometry": "workspace:*"
+  },
+  "devDependencies": {
+    "@octarget/core": "workspace:*",
+    "@octarget/decoder": "workspace:*"
+  },
+  "license": "Apache-2.0"
+}

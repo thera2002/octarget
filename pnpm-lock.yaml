@@ -45,6 +45,25 @@ importers:
         specifier: ^7.0.6
         version: 7.3.6(@types/node@24.13.3)
 
+  apps/webcam-lab:
+    dependencies:
+      "@octarget/core":
+        specifier: workspace:*
+        version: link:../../packages/core
+      "@octarget/decoder":
+        specifier: workspace:*
+        version: link:../../packages/decoder
+      "@octarget/geometry":
+        specifier: workspace:*
+        version: link:../../packages/geometry
+      "@octarget/vision":
+        specifier: workspace:*
+        version: link:../../packages/vision
+    devDependencies:
+      vite:
+        specifier: ^7.0.6
+        version: 7.3.6(@types/node@24.13.3)
+
   packages/cli:
     dependencies:
       "@octarget/core":
@@ -62,11 +81,26 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/geometry: {}
+
   packages/svg:
     dependencies:
       "@octarget/core":
         specifier: workspace:*
         version: link:../core
+
+  packages/vision:
+    dependencies:
+      "@octarget/geometry":
+        specifier: workspace:*
+        version: link:../geometry
+    devDependencies:
+      "@octarget/core":
+        specifier: workspace:*
+        version: link:../core
+      "@octarget/decoder":
+        specifier: workspace:*
+        version: link:../decoder
 
 packages:
   "@esbuild/aix-ppc64@0.28.1":

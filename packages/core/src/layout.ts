@@ -24,7 +24,12 @@ export interface PayloadCellDefinition {
 }
 
 export const CANONICAL_SIZE = 1000;
-export const MAX_PAYLOAD_SYMBOLS = 729;
+/** Maximum symbols in the v1 reference lattice. */
+const REFERENCE_COLUMNS = 20;
+const REFERENCE_ROWS = 18;
+const REFERENCE_ORIGIN = 220;
+const REFERENCE_PITCH = 27;
+export const MAX_PAYLOAD_SYMBOLS = REFERENCE_COLUMNS * REFERENCE_ROWS;
 
 export const LANDMARKS: readonly LandmarkDefinition[] = Object.freeze([
   {
@@ -78,27 +83,31 @@ export const LANDMARKS: readonly LandmarkDefinition[] = Object.freeze([
 ]);
 
 /**
- * Returns the v0 irregular payload field. Cells use a two-dimensional
- * low-discrepancy sequence and mixed primitives. Every prefix remains spatially
- * distributed, so profiles with different capacities use the complete region.
- * The result is stable.
+ * Returns the v1 reference lattice. The staggered, mixed-primitive lattice has
+ * a guaranteed 27-unit pitch. Each 4 × 2 cell tile carries one Reed–Solomon
+ * byte, limiting the number of damaged RS symbols under local blur or occlusion.
  *
- * @throws {RangeError} When `count` exceeds the experimental v0 capacity.
+ * @throws {RangeError} When `count` exceeds the experimental v1 capacity.
  */
 export function createPayloadCellLayout(count: number): readonly PayloadCellDefinition[] {
   if (!Number.isInteger(count) || count < 1 || count > MAX_PAYLOAD_SYMBOLS) {
-    throw new RangeError(`Payload symbol count must be between 1 and ${MAX_PAYLOAD_SYMBOLS}`);
+    throw new RangeError(`Reference symbol count must be between 1 and ${MAX_PAYLOAD_SYMBOLS}`);
   }
   return Array.from({ length: count }, (_, index) => {
-    const sequence = index + 1;
-    const x = 270 + fractional(0.5 + sequence * 0.754_877_666_246_692_7) * 460;
-    const y = 270 + fractional(0.5 + sequence * 0.569_840_290_998_053_2) * 460;
+    const byteIndex = Math.floor(index / 8);
+    const bitIndex = index % 8;
+    const tileColumn = byteIndex % 5;
+    const tileRow = Math.floor(byteIndex / 5);
+    const column = tileColumn * 4 + (bitIndex % 4);
+    const row = tileRow * 2 + Math.floor(bitIndex / 4);
+    const x = REFERENCE_ORIGIN + (column + 0.5) * REFERENCE_PITCH;
+    const y = REFERENCE_ORIGIN + (row + 0.5) * REFERENCE_PITCH;
     return {
       index,
       center: { x, y },
-      size: 6.2 + hash(sequence, 71) * 1.4,
-      primitive: primitiveFor(sequence),
-      rotation: Math.round(hash(sequence, 97) * 180)
+      size: 9.6 + hash(index + 1, 71) * 0.8,
+      primitive: primitiveFor(index + 1),
+      rotation: Math.round(hash(index + 1, 97) * 180)
     };
   });
 }
@@ -116,8 +125,4 @@ function hash(value: number, salt: number): number {
   state = Math.imul(state, 0x846ca68b);
   state ^= state >>> 16;
   return state / 0x1_0000_0000;
-}
-
-function fractional(value: number): number {
-  return value - Math.floor(value);
 }

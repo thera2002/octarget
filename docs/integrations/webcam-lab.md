@@ -1,0 +1,53 @@
+# Webcam laboratory
+
+Start the separate local application:
+
+```bash
+pnpm --filter @octarget/webcam-lab dev
+```
+
+Open the localhost URL printed by Vite. `localhost` is a secure browser context
+for `getUserMedia`; approve access and select **AUKEY PC-LM1 USB Camera** from the
+camera list.
+
+Alternatively, use **Load a photo** to process an image taken with a phone. The
+same six-landmark, rectification, decoding, and reporting path is used. Large
+photos are downscaled to at most 4096 pixels on their longest side to bound
+browser memory while retaining substantially more target detail than the USB
+webcam. EXIF orientation is applied by the browser image decoder.
+
+## Guided session
+
+1. Print one of the SVG examples without scaling or clipping.
+2. Start the camera and keep the complete six-landmark constellation visible.
+3. Freeze a reasonably sharp frame.
+4. Select all six landmarks in canonical order: circle, capsule, rounded
+   triangle, diamond, the center of the crescent's implied outer circle, and
+   teardrop. Six observations make the manual homography overdetermined and less
+   sensitive to one imperfect click.
+5. Run **Rectify and decode**.
+6. Record distance, view angle category, lighting, and notes.
+7. Download the PNG and JSON report only when the frame is suitable for the
+   local research dataset.
+
+The decoder applies a small bounded residual alignment based on the cell
+outlines and reports that offset and its outline contrast. This corrects minor
+manual localization error, but cannot recover cells that are optically blurred.
+Keep the measured target width above the app's 700 px recommendation whenever
+possible. The report includes frame dimensions, manual observations,
+landmark-polygon area, processing time, payload result, ECC/erasure diagnostics,
+and sampling confidence. It contains no automatic detector claim.
+
+A valid constellation with an undecodable reference is reported as `approach`,
+not as an unidentified success or a generic failure. Applications may announce
+“target acquired, move closer” in this state. Only ECC- and CRC-validated
+content produces `identified`.
+
+All processing is local. The application does not upload frames, automatically
+open decoded URLs, or start the camera before explicit user action. Camera
+selection uses browser device identifiers rather than Linux `/dev/video*`
+paths, so the host browser can select `/dev/video2` even when the Codex sandbox
+cannot access that device.
+
+Downloaded camera frames and reports are deliberately ignored by Git because
+they may contain identifiable people or private surroundings.

@@ -25,22 +25,12 @@ describe("OCTarget codec", () => {
     );
   });
 
-  it("round-trips compact URL tokens", () => {
-    const token = fc.stringMatching(/^[a-zA-Z0-9_-]{1,12}$/);
-    fc.assert(
-      fc.property(token, token, (resolver, identifier) => {
-        const encoded = encodeTarget({
-          payload: { type: "compact-url", resolver, identifier },
-          errorCorrection: "high"
-        });
-        const decoded = decodeTargetSymbols(encoded.symbols);
-        expect(decoded.ok).toBe(true);
-        if (decoded.ok) {
-          expect(decoded.payload).toEqual({ type: "compact-url", resolver, identifier });
-        }
-      }),
-      { numRuns: 100 }
-    );
+  it("keeps close-range detail out of the v1 reference layer", () => {
+    expect(() =>
+      encodeTarget({
+        payload: { type: "compact-url", resolver: "museum", identifier: "object-42" }
+      })
+    ).toThrow(/detail profiles are not implemented/);
   });
 
   it("accepts calibrated soft observations", () => {
@@ -70,7 +60,7 @@ describe("OCTarget codec", () => {
       probabilityOne: bit === 1 ? 0.98 : 0.02,
       confidence: 0.96
     }));
-    for (let index = 80; index < 88; index += 1) {
+    for (let index = 56; index < 136; index += 1) {
       const original = encoded.symbols[index] ?? 0;
       samples[index] = {
         index,
@@ -85,6 +75,22 @@ describe("OCTarget codec", () => {
       expect(decoded.payload).toEqual({ type: "id", namespace: 4, identifier: 555n });
       expect(decoded.diagnostics.erasureBytes).toBeGreaterThan(0);
     }
+  });
+
+  it("falls back to hard correction when uncertainty exceeds the erasure budget", () => {
+    const encoded = encodeTarget({
+      payload: { type: "id", namespace: 7, identifier: 42n },
+      errorCorrection: "high"
+    });
+    const samples = Array.from(encoded.symbols, (bit, index) => ({
+      index,
+      probabilityZero: bit === 0 ? 0.55 : 0.45,
+      probabilityOne: bit === 1 ? 0.55 : 0.45,
+      confidence: 0.2
+    }));
+    const decoded = decodeTargetProbabilities(samples);
+    expect(decoded.ok).toBe(true);
+    if (decoded.ok) expect(decoded.diagnostics.erasureBytes).toBe(0);
   });
 
   it("recovers from localized symbol damage within the high-ECC budget", () => {
@@ -124,6 +130,6 @@ describe("OCTarget codec", () => {
       encodeTarget({
         payload: { type: "compact-url", resolver: "resolver-name-too-long", identifier: "1" }
       })
-    ).toThrow(/Resolver/);
+    ).toThrow(/detail profiles are not implemented/);
   });
 });

@@ -22,17 +22,20 @@ and canonical raster decoding:
 - Node.js CLI and an accessible browser preview;
 - unit, property, corruption, round-trip, and golden-output tests.
 
-Camera detection, geometric rectification, tracking, neural inference, and
-mobile demos are deliberately not implemented in this phase.
+Automatic camera detection, tracking, neural inference, and mobile demos are
+deliberately not implemented yet. Geometry and manual rectification are
+available for synthetic and guided webcam testing.
 
 ## Packages
 
-| Package             | Runtime             | Responsibility                                   |
-| ------------------- | ------------------- | ------------------------------------------------ |
-| `@octarget/core`    | JavaScript ES2022   | Format, payloads, ECC, layout, canonical decode  |
-| `@octarget/decoder` | JavaScript ES2022   | Rectified raster normalization and soft sampling |
-| `@octarget/svg`     | Browser and Node.js | Deterministic SVG, Blob, and data URL output     |
-| `@octarget/cli`     | Node.js 20+         | Safe command-line file generation                |
+| Package              | Runtime             | Responsibility                                   |
+| -------------------- | ------------------- | ------------------------------------------------ |
+| `@octarget/core`     | JavaScript ES2022   | Format, payloads, ECC, layout, canonical decode  |
+| `@octarget/decoder`  | JavaScript ES2022   | Rectified raster normalization and soft sampling |
+| `@octarget/geometry` | JavaScript ES2022   | Homography, projection, inversion, and RANSAC    |
+| `@octarget/vision`   | JavaScript ES2022   | Platform-neutral warp and rectification          |
+| `@octarget/svg`      | Browser and Node.js | Deterministic SVG, Blob, and data URL output     |
+| `@octarget/cli`      | Node.js 20+         | Safe command-line file generation                |
 
 `@octarget/core` and `@octarget/decoder` have no runtime dependencies and use no
 DOM or Node-specific API. This keeps them suitable for browsers, Node.js,
@@ -45,6 +48,7 @@ pnpm install
 pnpm check
 pnpm build
 pnpm --filter @octarget/web-preview dev
+pnpm --filter @octarget/webcam-lab dev
 ```
 
 ## Library use
