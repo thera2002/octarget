@@ -5,8 +5,3 @@ coverage/
 .DS_Store
 apps/web-preview/generated/
 **/.typecheck/
-examples/octarget-webcam-frame*.png
-examples/octarget-webcam-frame*.rgba
-examples/octarget-webcam-report*.json
-examples/target-photo*.jpg
-examples/target-photo*.jpeg

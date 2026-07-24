@@ -57,6 +57,9 @@ pnpm --filter @octarget/web-preview dev
 pnpm --filter @octarget/webcam-lab dev
 ```
 
+See [docs/getting-started.md](docs/getting-started.md) for a fuller manual,
+including the raw-camera-frame detection pipeline.
+
 ## Library use
 
 ```ts
