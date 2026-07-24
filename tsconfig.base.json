@@ -19,6 +19,7 @@
       "@octarget/detector": ["packages/detector/src/index.ts"],
       "@octarget/geometry": ["packages/geometry/src/index.ts"],
       "@octarget/svg": ["packages/svg/src/index.ts"],
+      "@octarget/tracking": ["packages/tracking/src/index.ts"],
       "@octarget/vision": ["packages/vision/src/index.ts"]
     },
     "declaration": true,

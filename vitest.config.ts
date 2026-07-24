@@ -12,6 +12,7 @@ export default defineConfig({
       "@octarget/detector": new URL("./packages/detector/src/index.ts", import.meta.url).pathname,
       "@octarget/geometry": new URL("./packages/geometry/src/index.ts", import.meta.url).pathname,
       "@octarget/svg": new URL("./packages/svg/src/index.ts", import.meta.url).pathname,
+      "@octarget/tracking": new URL("./packages/tracking/src/index.ts", import.meta.url).pathname,
       "@octarget/vision": new URL("./packages/vision/src/index.ts", import.meta.url).pathname,
       "@octarget/cli": new URL("./packages/cli/src/index.ts", import.meta.url).pathname
     }

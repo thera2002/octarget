@@ -17,6 +17,12 @@ export interface ClassicalDetection {
   readonly confidence: number;
   readonly sourceToCanonical: Homography;
   readonly meanReprojectionError: number;
+  /** Independent visual checks performed after geometric fitting. */
+  readonly verification: {
+    readonly landmarkEvidence: number;
+    /** Diagnostic only; omitted when the projected target is too small for inspection. */
+    readonly payloadEvidence?: number;
+  };
   readonly threshold: number;
   readonly analysisScale: number;
 }

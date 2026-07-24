@@ -27,6 +27,23 @@ describe("detectClassicalTargets", () => {
     const data = new Uint8Array(320 * 240).fill(245);
     expect(detectClassicalTargets({ width: 320, height: 240, format: "gray8", data })).toEqual([]);
   });
+
+  it("rejects a geometric six-point spoof without landmark silhouettes or payload lattice", () => {
+    const width = 1000;
+    const height = 1000;
+    const data = new Uint8Array(width * height).fill(245);
+    for (const landmark of LANDMARKS) {
+      fillRectangle(
+        data,
+        width,
+        landmark.center.x - landmark.scale * 0.42,
+        landmark.center.y - landmark.scale * 0.42,
+        landmark.scale * 0.84,
+        landmark.scale * 0.84
+      );
+    }
+    expect(detectClassicalTargets({ width, height, format: "gray8", data })).toEqual([]);
+  });
 });
 
 function createConstellationFrame(): {
@@ -64,6 +81,21 @@ function createConstellationFrame(): {
     }
   }
   return { width, height, format: "gray8", data };
+}
+
+function fillRectangle(
+  data: Uint8Array,
+  width: number,
+  x: number,
+  y: number,
+  rectangleWidth: number,
+  rectangleHeight: number
+): void {
+  for (let row = Math.floor(y); row < Math.ceil(y + rectangleHeight); row += 1) {
+    for (let column = Math.floor(x); column < Math.ceil(x + rectangleWidth); column += 1) {
+      data[row * width + column] = 20;
+    }
+  }
 }
 
 function insideLandmark(

@@ -3,8 +3,10 @@
 Run from the repository root:
 
 ```bash
-pnpm --filter @octarget/webcam-lab dev
+npm run webcam-lab
 ```
+
+If pnpm is installed, `pnpm --filter @octarget/webcam-lab dev` is equivalent.
 
 Open the displayed localhost URL and allow camera access. The laboratory scans
 the live preview for the complete six-landmark constellation and overlays its
@@ -21,7 +23,9 @@ images. Select the centers in this order:
 5. landmark 4 — hexagon;
 6. landmark 5 — teardrop.
 
-The application rectifies and decodes locally. The detector is a deterministic
-baseline, not a safety-critical navigation system; tracking and multi-frame
-fusion are not implemented yet. No frames are uploaded, and PNG/JSON downloads
-require explicit action.
+Use **Scan OCTarget** for a complete local camera session. It starts the camera
+when needed, detects the constellation, asks the user to approach when the
+payload is undersampled, then fuses three usable frames before announcing a
+CRC-validated identity. The detector is a deterministic baseline, not a
+safety-critical navigation system. No frames are uploaded, and PNG/JSON
+downloads require explicit action.

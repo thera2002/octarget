@@ -13,11 +13,24 @@ At least four high-confidence semantic landmarks initialize a homography.
 RANSAC rejects inconsistent observations; five or six points refine the fit and
 produce reprojection, occlusion, and deformation diagnostics.
 
-`@octarget/detector` now provides the first deterministic implementation of the
-front of this pipeline: grayscale conversion, Otsu thresholding, connected
-components, coarse shape scoring, and complete six-landmark geometric
-verification. It is suitable for local live candidate acquisition and synthetic
-test oracles. It does not yet support partial constellations, learned inference,
-local contour refinement, temporal tracking, or multi-frame fusion. Geometry,
-raster rectification, and canonical decoding remain independently testable, and
-the webcam laboratory retains manual observations for diagnostic comparison.
+`@octarget/detector` provides the deterministic front of this pipeline:
+grayscale conversion, Otsu thresholding, connected components, coarse shape
+scoring, and complete six-landmark geometric verification. `@octarget/tracking`
+accepts the corresponding soft samples after rectification and fuses their
+probabilities across several frames before calling the canonical decoder. It
+emits a rate-limited approach event for undersampling or non-confirmation, and
+an identified event only after ECC and CRC validation.
+
+Geometry alone is not an acceptance criterion: a candidate must also match the
+six expected landmark silhouettes in its projectively normalized coordinate
+system. At sufficient projected size, the detector additionally measures ink at
+the expected payload-cell lattice as a diagnostic. Payload evidence never
+vetoes constellation acquisition: this keeps long-range detection stable while
+leaving close-range identity validation to the decoder and tracker. Repeated
+architectural patterns are rejected by the silhouette check rather than by an
+unreliable attempt to decode detail at acquisition time.
+
+The baseline does not yet support partial constellations, learned inference,
+local contour refinement, or cross-target re-identification. Geometry, raster
+rectification, and canonical decoding remain independently testable, and the
+webcam laboratory retains manual observations for diagnostic comparison.

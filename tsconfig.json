@@ -6,6 +6,7 @@
     { "path": "./packages/detector" },
     { "path": "./packages/geometry" },
     { "path": "./packages/svg" },
+    { "path": "./packages/tracking" },
     { "path": "./packages/vision" },
     { "path": "./packages/cli" },
     { "path": "./apps/web-preview" },

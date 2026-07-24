@@ -59,6 +59,9 @@ importers:
       "@octarget/geometry":
         specifier: workspace:*
         version: link:../../packages/geometry
+      "@octarget/tracking":
+        specifier: workspace:*
+        version: link:../../packages/tracking
       "@octarget/vision":
         specifier: workspace:*
         version: link:../../packages/vision
@@ -99,6 +102,12 @@ importers:
   packages/geometry: {}
 
   packages/svg:
+    dependencies:
+      "@octarget/core":
+        specifier: workspace:*
+        version: link:../core
+
+  packages/tracking:
     dependencies:
       "@octarget/core":
         specifier: workspace:*

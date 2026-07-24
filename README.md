@@ -24,12 +24,13 @@ constellation detector:
 - deterministic grayscale candidate extraction, coarse landmark shape scoring,
   and geometric six-landmark verification;
 - a local webcam/photo laboratory with live constellation overlay;
+- platform-neutral multi-frame evidence fusion with rate-limited guidance events;
 - unit, property, corruption, round-trip, and golden-output tests.
 
-The classical detector is an experimental acquisition baseline. Temporal
-tracking, multi-frame evidence fusion, learned inference, and mobile demos are
-not implemented yet; manual landmark selection remains available as a
-diagnostic fallback.
+The classical detector is an experimental acquisition baseline. The included
+scan-session state machine fuses soft samples from several frames, but learned
+inference, target re-identification, and mobile demos are not implemented yet;
+manual landmark selection remains available as a diagnostic fallback.
 
 ## Packages
 
@@ -38,6 +39,7 @@ diagnostic fallback.
 | `@octarget/core`     | JavaScript ES2022   | Format, payloads, ECC, layout, canonical decode  |
 | `@octarget/decoder`  | JavaScript ES2022   | Rectified raster normalization and soft sampling |
 | `@octarget/detector` | JavaScript ES2022   | Classical constellation candidate detection      |
+| `@octarget/tracking` | JavaScript ES2022   | Multi-frame evidence fusion and scan events      |
 | `@octarget/geometry` | JavaScript ES2022   | Homography, projection, inversion, and RANSAC    |
 | `@octarget/vision`   | JavaScript ES2022   | Platform-neutral warp and rectification          |
 | `@octarget/svg`      | Browser and Node.js | Deterministic SVG, Blob, and data URL output     |

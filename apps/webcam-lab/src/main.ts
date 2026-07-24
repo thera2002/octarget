@@ -1,7 +1,8 @@
-import { LANDMARKS } from "@octarget/core";
+import { LANDMARKS, type TargetPayload } from "@octarget/core";
 import { decodeRectifiedTarget, type RectifiedDecodeResult } from "@octarget/decoder";
 import { detectClassicalTargets, type LandmarkObservation } from "@octarget/detector";
-import { polygonArea, projectPoint, type Point2D } from "@octarget/geometry";
+import { polygonArea, projectPoint, type Homography, type Point2D } from "@octarget/geometry";
+import { createScanSession, type ScanSession, type ScanUpdate } from "@octarget/tracking";
 import { rectifyFromCorrespondences } from "@octarget/vision";
 
 const video = element<HTMLVideoElement>("video");
@@ -10,9 +11,11 @@ const overlayCanvas = element<HTMLCanvasElement>("overlay");
 const rectifiedCanvas = element<HTMLCanvasElement>("rectified");
 const cameraSelect = element<HTMLSelectElement>("camera");
 const status = element<HTMLParagraphElement>("status");
+const scanStatus = element<HTMLParagraphElement>("scan-status");
 const resultOutput = element<HTMLPreElement>("result");
 const instruction = element<HTMLParagraphElement>("corner-instruction");
 const startButton = element<HTMLButtonElement>("start");
+const scanTargetButton = element<HTMLButtonElement>("scan-target");
 const captureButton = element<HTMLButtonElement>("capture");
 const autoDetectButton = element<HTMLButtonElement>("auto-detect");
 const stopButton = element<HTMLButtonElement>("stop");
@@ -32,6 +35,9 @@ let liveLandmarks: readonly LandmarkObservation[] = [];
 let liveScanTimer: number | undefined;
 let scanInProgress = false;
 const liveAnalysisCanvas = document.createElement("canvas");
+const liveDecodeCanvas = document.createElement("canvas");
+let scanSession: ScanSession | undefined;
+let fullScanActive = false;
 const landmarkIndices = [0, 1, 2, 3, 4, 5] as const;
 const selectedLandmarks = landmarkIndices.map((index) => requiredAt(LANDMARKS, index));
 const canonicalLandmarks = selectedLandmarks.map(({ center }) => center);
@@ -48,7 +54,10 @@ type CaptureSource =
       readonly originalHeight: number;
     };
 
+type ScanBadgeTone = "idle" | "searching" | "approach" | "confirming" | "identified" | "error";
+
 startButton.addEventListener("click", () => void startCamera());
+scanTargetButton.addEventListener("click", () => void toggleFullScan());
 stopButton.addEventListener("click", stopCamera);
 captureButton.addEventListener("click", captureFrame);
 autoDetectButton.addEventListener("click", detectFrozenFrame);
@@ -67,6 +76,7 @@ async function startCamera(): Promise<void> {
   try {
     stopTracks();
     status.textContent = "Requesting camera permission…";
+    setScanBadge("Permission", "searching");
     const selected = cameraSelect.value;
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
@@ -87,10 +97,40 @@ async function startCamera(): Promise<void> {
     prepareLiveOverlay();
     startLiveScan();
     status.textContent = `Live camera: ${video.videoWidth} × ${video.videoHeight}. Scanning for the complete target constellation…`;
+    setScanBadge("Searching", "searching");
     await refreshCameraList();
   } catch (error) {
     status.textContent = explainCameraError(error);
+    setScanBadge("Camera error", "error");
     stopTracks();
+  }
+}
+
+async function toggleFullScan(): Promise<void> {
+  if (fullScanActive) {
+    stopFullScan("Scan cancelled.");
+    return;
+  }
+  scanSession = createScanSession();
+  fullScanActive = true;
+  scanTargetButton.textContent = "Cancel scan";
+  if (stream === undefined || video.hidden) {
+    await startCamera();
+  }
+  if (stream === undefined) {
+    stopFullScan();
+    return;
+  }
+  status.textContent = "Scanning for an OCTarget. Keep the complete constellation in view.";
+  setScanBadge("Searching", "searching");
+}
+
+function stopFullScan(message?: string): void {
+  fullScanActive = false;
+  scanTargetButton.textContent = "Scan OCTarget";
+  if (message !== undefined) {
+    status.textContent = message;
+    setScanBadge("Ready", "idle");
   }
 }
 
@@ -111,6 +151,7 @@ async function refreshCameraList(): Promise<void> {
 function captureFrame(): void {
   if (video.videoWidth === 0 || video.videoHeight === 0) {
     status.textContent = "The camera has not produced a frame yet.";
+    setScanBadge("Waiting", "idle");
     return;
   }
   captureSource = {
@@ -122,20 +163,25 @@ function captureFrame(): void {
   });
   video.hidden = true;
   stopLiveScan();
+  stopFullScan();
   autoDetectButton.disabled = false;
   status.textContent =
     "Frame frozen. Detect automatically or select the center of landmark 0: the circle.";
+  setScanBadge("Frame ready", "idle");
 }
 
 async function loadImageFile(): Promise<void> {
   const file = imageInput.files?.[0];
   if (file === undefined) return;
   status.textContent = `Loading ${file.name}…`;
+  setScanBadge("Loading", "searching");
   try {
     const decoded = await decodeBrowserImage(file);
     const scale = Math.min(1, MAXIMUM_IMAGE_DIMENSION / Math.max(decoded.width, decoded.height));
     const width = Math.max(1, Math.round(decoded.width * scale));
     const height = Math.max(1, Math.round(decoded.height * scale));
+    stopLiveScan();
+    stopFullScan();
     stopTracks();
     video.srcObject = null;
     captureButton.disabled = true;
@@ -155,8 +201,10 @@ async function loadImageFile(): Promise<void> {
       originalHeight: decoded.height
     };
     status.textContent = `Photo loaded at ${width} × ${height}${scale < 1 ? ` (downscaled from ${decoded.width} × ${decoded.height})` : ""}. Detect automatically or select landmark 0 manually.`;
+    setScanBadge("Photo ready", "idle");
   } catch (error) {
     status.textContent = `Unable to load photo: ${error instanceof Error ? error.message : String(error)}`;
+    setScanBadge("Load error", "error");
   } finally {
     imageInput.value = "";
   }
@@ -281,6 +329,13 @@ function scanLiveFrame(): void {
       liveLandmarks = [];
       drawOverlay();
     }
+    if (fullScanActive && scanSession !== undefined) {
+      const update = scanSession.observe({});
+      if (update.phase === "lost") {
+        status.textContent = "Target lost. Continue scanning.";
+        setScanBadge("Searching", "searching");
+      }
+    }
     return;
   }
   liveLandmarks = detection.landmarks.map((landmark) => ({
@@ -289,7 +344,123 @@ function scanLiveFrame(): void {
     scale: landmark.scale / scale
   }));
   drawOverlay();
+  if (fullScanActive && scanSession !== undefined) {
+    processFullScanFrame(detection.confidence);
+    return;
+  }
   status.textContent = `Target constellation found (${Math.round(detection.confidence * 100)}% confidence). Move closer while keeping all six landmarks visible.`;
+  setScanBadge("Candidate", "approach");
+}
+
+function processFullScanFrame(detectionConfidence: number): void {
+  if (scanSession === undefined || video.videoWidth === 0 || video.videoHeight === 0) return;
+  liveDecodeCanvas.width = video.videoWidth;
+  liveDecodeCanvas.height = video.videoHeight;
+  const context = liveDecodeCanvas.getContext("2d", { willReadFrequently: true });
+  if (context === null) return;
+  context.drawImage(video, 0, 0);
+  const pixels = context.getImageData(0, 0, liveDecodeCanvas.width, liveDecodeCanvas.height);
+  const sourcePoints = liveLandmarks.map(({ point }) => point);
+  try {
+    const rectified = rectifyFromCorrespondences(
+      { width: pixels.width, height: pixels.height, format: "rgba8", data: pixels.data },
+      sourcePoints,
+      canonicalLandmarks,
+      { width: 800, height: 800 }
+    );
+    const result = decodeRectifiedTarget(rectified.image);
+    const targetSize = estimateTargetSize(rectified.rectifiedToSource);
+    renderRectified(rectified.image);
+    lastResult = result;
+    lastTargetSize = targetSize;
+    lastElapsedMs = undefined;
+    const update = scanSession.observe({
+      detectionConfidence,
+      targetWidthPixels: Math.min(targetSize.width, targetSize.height),
+      samples: result.sampling.samples
+    });
+    resultOutput.textContent = stringify({
+      scan: update,
+      frame: { width: pixels.width, height: pixels.height },
+      estimatedTargetPixels: {
+        width: rounded(targetSize.width),
+        height: rounded(targetSize.height)
+      },
+      sampling: result.sampling.diagnostics
+    });
+    applyScanUpdate(update);
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : String(error);
+    setScanBadge("Scan error", "error");
+  }
+}
+
+function applyScanUpdate(update: ScanUpdate): void {
+  if (update.event?.type === "approach") {
+    const width = Math.round(update.event.targetWidthPixels);
+    status.textContent =
+      update.event.reason === "undersampled"
+        ? `Target found at ${width} px. Move closer while keeping it in view.`
+        : "Target found, but its identity is not confirmed yet. Hold steady or move closer.";
+    setScanBadge("Approach", "approach");
+    return;
+  }
+  if (update.event?.type === "identified") {
+    status.textContent = `Target identified after ${update.event.evidenceFrames} frames: ${payloadLabel(update.event.payload)}.`;
+    setScanBadge("Identified", "identified");
+    stopFullScan();
+    return;
+  }
+  if (update.phase === "confirming") {
+    status.textContent = `Target found. Confirming identity from ${update.evidenceFrames} frames…`;
+    setScanBadge("Confirming", "confirming");
+  } else if (update.phase === "approach") {
+    status.textContent = "Target found. Move closer while keeping it in view.";
+    setScanBadge("Approach", "approach");
+  }
+}
+
+function estimateTargetSize(rectifiedToSource: Homography): {
+  readonly width: number;
+  readonly height: number;
+} {
+  const targetCorners = [
+    projectPoint(rectifiedToSource, { x: 0, y: 0 }),
+    projectPoint(rectifiedToSource, { x: 799, y: 0 }),
+    projectPoint(rectifiedToSource, { x: 799, y: 799 }),
+    projectPoint(rectifiedToSource, { x: 0, y: 799 })
+  ];
+  return {
+    width:
+      (distance(requiredAt(targetCorners, 0), requiredAt(targetCorners, 1)) +
+        distance(requiredAt(targetCorners, 3), requiredAt(targetCorners, 2))) /
+      2,
+    height:
+      (distance(requiredAt(targetCorners, 0), requiredAt(targetCorners, 3)) +
+        distance(requiredAt(targetCorners, 1), requiredAt(targetCorners, 2))) /
+      2
+  };
+}
+
+function renderRectified(image: {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8Array | Uint8ClampedArray;
+}): void {
+  const outputContext = rectifiedCanvas.getContext("2d");
+  if (outputContext === null) throw new Error("2D canvas is unavailable");
+  outputContext.putImageData(
+    new ImageData(Uint8ClampedArray.from(image.data), image.width, image.height),
+    0,
+    0
+  );
+}
+
+function payloadLabel(payload: TargetPayload): string {
+  if (payload.type === "id") {
+    return `ID ${payload.namespace}:${payload.identifier.toString()}`;
+  }
+  return `reference ${payload.resolver}:${payload.identifier}`;
 }
 
 function detectFrozenFrame(): void {
@@ -306,6 +477,7 @@ function detectFrozenFrame(): void {
   if (detection === undefined) {
     status.textContent =
       "No complete target constellation was found automatically. Improve framing or use manual landmark selection.";
+    setScanBadge("Not found", "error");
     return;
   }
   corners = detection.landmarks
@@ -315,6 +487,7 @@ function detectFrozenFrame(): void {
   drawOverlay();
   updateCornerState();
   status.textContent = `Constellation detected automatically (${Math.round(detection.confidence * 100)}% confidence). Decoding the rectified frame…`;
+  setScanBadge("Decoding", "confirming");
   rectifyAndDecode();
 }
 
@@ -414,16 +587,22 @@ function rectifyAndDecode(): void {
     status.textContent = lastResult.decode.ok
       ? targetIsUndersampled
         ? `Target decoded, but it is only ${Math.round(Math.min(lastTargetSize.width, lastTargetSize.height))} px wide. Capture a larger target for a repeatable result.`
-        : "Target decoded. Record distance and conditions, then download the report if desired."
+        : "Target decoded. Download the frame or report if you want to keep this result."
       : `Target acquired at ${Math.round(Math.min(lastTargetSize.width, lastTargetSize.height))} px, but not identified yet. Move closer while keeping it in focus (${lastResult.decode.error.code}).`;
+    setScanBadge(
+      lastResult.decode.ok ? "Identified" : "Approach",
+      lastResult.decode.ok ? "identified" : "approach"
+    );
     downloadReportButton.disabled = false;
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : String(error);
+    setScanBadge("Decode error", "error");
   }
 }
 
 function stopCamera(): void {
   stopLiveScan();
+  stopFullScan();
   stopTracks();
   video.srcObject = null;
   captureButton.disabled = true;
@@ -431,6 +610,12 @@ function stopCamera(): void {
   stopButton.disabled = true;
   startButton.textContent = "Start camera";
   status.textContent = "Camera stopped.";
+  setScanBadge("Stopped", "idle");
+}
+
+function setScanBadge(label: string, tone: ScanBadgeTone): void {
+  scanStatus.textContent = label;
+  scanStatus.dataset["tone"] = tone;
 }
 
 function stopTracks(): void {
@@ -462,12 +647,6 @@ function downloadReport(): void {
     estimatedTargetPixels: lastTargetSize,
     landmarkPolygonAreaPixels: Math.abs(polygonArea(corners)),
     elapsedMs: lastElapsedMs,
-    conditions: {
-      distanceCm: optionalNumber(element<HTMLInputElement>("distance").value),
-      view: element<HTMLSelectElement>("view").value,
-      lighting: element<HTMLSelectElement>("lighting").value,
-      notes: element<HTMLTextAreaElement>("notes").value
-    },
     decode: lastResult.decode,
     sampling: lastResult.sampling.diagnostics
   };
@@ -528,12 +707,6 @@ function stringify(value: unknown): string {
 
 function replaceBigInt(_key: string, nested: unknown): unknown {
   return typeof nested === "bigint" ? nested.toString() : nested;
-}
-
-function optionalNumber(value: string): number | undefined {
-  if (value.trim() === "") return undefined;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 function rounded(value: number): number {

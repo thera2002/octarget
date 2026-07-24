@@ -15,6 +15,7 @@
     "@octarget/decoder": "workspace:*",
     "@octarget/detector": "workspace:*",
     "@octarget/geometry": "workspace:*",
+    "@octarget/tracking": "workspace:*",
     "@octarget/vision": "workspace:*"
   },
   "devDependencies": {

@@ -12,6 +12,7 @@
     { "path": "../../packages/decoder" },
     { "path": "../../packages/detector" },
     { "path": "../../packages/geometry" },
+    { "path": "../../packages/tracking" },
     { "path": "../../packages/vision" }
   ]
 }

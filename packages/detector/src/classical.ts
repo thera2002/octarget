@@ -1,5 +1,17 @@
-import { LANDMARKS, type LandmarkDefinition, type LandmarkShape } from "@octarget/core";
-import { estimateHomography, reprojectionError, type Point2D } from "@octarget/geometry";
+import {
+  LANDMARKS,
+  createPayloadCellLayout,
+  type LandmarkDefinition,
+  type LandmarkShape
+} from "@octarget/core";
+import {
+  estimateHomography,
+  invertHomography,
+  projectPoint,
+  reprojectionError,
+  type Homography,
+  type Point2D
+} from "@octarget/geometry";
 import type { ImageFrame } from "@octarget/vision";
 import type {
   ClassicalDetection,
@@ -12,6 +24,9 @@ const DEFAULT_MAXIMUM_ANALYSIS_DIMENSION = 960;
 const DEFAULT_MINIMUM_COMPONENT_AREA = 18;
 const DEFAULT_MINIMUM_CONFIDENCE = 0.42;
 const MAX_GEOMETRY_COMPONENTS = 10;
+const MINIMUM_LANDMARK_EVIDENCE = 0.68;
+const MINIMUM_TARGET_WIDTH_FOR_PAYLOAD_VERIFICATION = 300;
+const PAYLOAD_VERIFICATION_CELLS = 128;
 
 interface Component {
   readonly point: Point2D;
@@ -65,7 +80,7 @@ export function detectClassicalTargets(
     .slice(0, MAX_GEOMETRY_COMPONENTS);
 
   if (components.length < LANDMARKS.length) return [];
-  const best = findBestConstellation(components, analysis.scale, threshold);
+  const best = findBestConstellation(components, analysis, threshold);
   if (best === undefined || best.confidence < normalized.minimumConfidence) return [];
   return [best];
 }
@@ -324,7 +339,12 @@ function average(...values: readonly number[]): number {
 
 function findBestConstellation(
   components: readonly Component[],
-  analysisScale: number,
+  analysis: {
+    readonly gray: Uint8Array;
+    readonly width: number;
+    readonly height: number;
+    readonly scale: number;
+  },
   threshold: number
 ): ClassicalDetection | undefined {
   let best: ClassicalDetection | undefined;
@@ -337,7 +357,7 @@ function findBestConstellation(
           const component = requiredAt(ordered, (index + rotation) % ordered.length);
           return { landmark, component, shapeConfidence: scoreShape(landmark.shape, component) };
         });
-        const detection = evaluateConstellation(hypotheses, analysisScale, threshold);
+        const detection = evaluateConstellation(hypotheses, analysis, threshold);
         if (
           detection !== undefined &&
           (best === undefined || detection.confidence > best.confidence)
@@ -374,7 +394,12 @@ function orderPerimeter(components: readonly Component[]): readonly Component[] 
 
 function evaluateConstellation(
   selected: readonly Hypothesis[],
-  analysisScale: number,
+  analysis: {
+    readonly gray: Uint8Array;
+    readonly width: number;
+    readonly height: number;
+    readonly scale: number;
+  },
   threshold: number
 ): ClassicalDetection | undefined {
   try {
@@ -397,29 +422,163 @@ function evaluateConstellation(
     const meanScale = average(...selected.map(({ component }) => Math.sqrt(component.area)));
     const meanShapeConfidence = average(...selected.map(({ shapeConfidence }) => shapeConfidence));
     const geometryConfidence = Math.exp(-meanReprojectionError / Math.max(4, meanScale * 1.8));
-    // Shape scores create hypotheses, but the asymmetric constellation is the
-    // stronger semantic signal once all six observations are available.
-    const confidence = meanShapeConfidence * 0.25 + geometryConfidence * 0.75;
+    const verification = verifyVisualSignature(homography, analysis, threshold);
+    if (verification.landmarkEvidence < MINIMUM_LANDMARK_EVIDENCE) {
+      return undefined;
+    }
+    const confidence =
+      meanShapeConfidence * 0.15 + geometryConfidence * 0.45 + verification.landmarkEvidence * 0.4;
     const landmarks: LandmarkObservation[] = selected.map(
       ({ landmark, component, shapeConfidence }) => ({
         index: landmark.index,
         shape: landmark.shape,
-        point: { x: component.point.x / analysisScale, y: component.point.y / analysisScale },
+        point: { x: component.point.x / analysis.scale, y: component.point.y / analysis.scale },
         confidence: shapeConfidence * geometryConfidence,
-        scale: Math.sqrt(component.area) / analysisScale
+        scale: Math.sqrt(component.area) / analysis.scale
       })
     );
-    const sourceToCanonical = scaleSourceHomography(homography, analysisScale);
+    const sourceToCanonical = scaleSourceHomography(homography, analysis.scale);
     return {
       landmarks,
       confidence,
       sourceToCanonical,
-      meanReprojectionError: meanReprojectionError / analysisScale,
+      meanReprojectionError: meanReprojectionError / analysis.scale,
+      verification,
       threshold,
-      analysisScale
+      analysisScale: analysis.scale
     };
   } catch {
     return undefined;
+  }
+}
+
+function verifyVisualSignature(
+  sourceToCanonical: Homography,
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
+  threshold: number
+): { readonly landmarkEvidence: number; readonly payloadEvidence?: number } {
+  const canonicalToSource = invertHomography(sourceToCanonical);
+  const projectedTargetWidth = projectedTargetWidthPixels(canonicalToSource);
+  return {
+    landmarkEvidence: average(
+      ...LANDMARKS.map((landmark) =>
+        landmarkSilhouetteEvidence(landmark, canonicalToSource, analysis, threshold)
+      )
+    ),
+    ...(projectedTargetWidth < MINIMUM_TARGET_WIDTH_FOR_PAYLOAD_VERIFICATION
+      ? {}
+      : { payloadEvidence: payloadLatticeEvidence(canonicalToSource, analysis, threshold) })
+  };
+}
+
+function projectedTargetWidthPixels(canonicalToSource: Homography): number {
+  const topLeft = projectPoint(canonicalToSource, { x: 0, y: 0 });
+  const topRight = projectPoint(canonicalToSource, { x: 1000, y: 0 });
+  const bottomLeft = projectPoint(canonicalToSource, { x: 0, y: 1000 });
+  const bottomRight = projectPoint(canonicalToSource, { x: 1000, y: 1000 });
+  return (
+    (Math.hypot(topRight.x - topLeft.x, topRight.y - topLeft.y) +
+      Math.hypot(bottomRight.x - bottomLeft.x, bottomRight.y - bottomLeft.y)) /
+    2
+  );
+}
+
+function landmarkSilhouetteEvidence(
+  landmark: LandmarkDefinition,
+  canonicalToSource: Homography,
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
+  threshold: number
+): number {
+  const sampleCount = 15;
+  let expectedInk = 0;
+  let observedInk = 0;
+  let overlap = 0;
+  for (let row = 0; row < sampleCount; row += 1) {
+    const localY = ((row + 0.5) / sampleCount - 0.5) * landmark.scale * 1.6;
+    for (let column = 0; column < sampleCount; column += 1) {
+      const localX = ((column + 0.5) / sampleCount - 0.5) * landmark.scale * 1.6;
+      const point = { x: landmark.center.x + localX, y: landmark.center.y + localY };
+      const isInk = isInsideLandmark(landmark, localX, localY);
+      const observed = sampleCanonicalGray(canonicalToSource, analysis, point) <= threshold;
+      if (isInk) expectedInk += 1;
+      if (observed) observedInk += 1;
+      if (isInk && observed) overlap += 1;
+    }
+  }
+  return overlap / Math.max(1, expectedInk + observedInk - overlap);
+}
+
+function payloadLatticeEvidence(
+  canonicalToSource: Homography,
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
+  threshold: number
+): number {
+  const cells = createPayloadCellLayout(PAYLOAD_VERIFICATION_CELLS);
+  let cellsWithInk = 0;
+  for (const cell of cells) {
+    let darkest = 255;
+    for (const offsetX of [-1, -0.5, 0, 0.5, 1]) {
+      for (const offsetY of [-1, -0.5, 0, 0.5, 1]) {
+        darkest = Math.min(
+          darkest,
+          sampleCanonicalGray(canonicalToSource, analysis, {
+            x: cell.center.x + offsetX * cell.size,
+            y: cell.center.y + offsetY * cell.size
+          })
+        );
+      }
+    }
+    if (darkest <= threshold) cellsWithInk += 1;
+  }
+  return cellsWithInk / cells.length;
+}
+
+function sampleCanonicalGray(
+  canonicalToSource: Homography,
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
+  canonicalPoint: Point2D
+): number {
+  const source = projectPoint(canonicalToSource, canonicalPoint);
+  const x = Math.round(source.x);
+  const y = Math.round(source.y);
+  if (x < 0 || x >= analysis.width || y < 0 || y >= analysis.height) return 255;
+  return analysis.gray[y * analysis.width + x] ?? 255;
+}
+
+function isInsideLandmark(landmark: LandmarkDefinition, x: number, y: number): boolean {
+  const radians = (-landmark.rotation * Math.PI) / 180;
+  const rotatedX = x * Math.cos(radians) - y * Math.sin(radians);
+  const rotatedY = x * Math.sin(radians) + y * Math.cos(radians);
+  const scale = landmark.scale;
+  switch (landmark.shape) {
+    case "circle":
+      return rotatedX ** 2 + rotatedY ** 2 <= (scale / 2) ** 2;
+    case "capsule":
+      return (
+        Math.max(Math.abs(rotatedX) - scale * 0.35, 0) ** 2 + rotatedY ** 2 <= (scale * 0.27) ** 2
+      );
+    case "rounded-triangle":
+      return (
+        rotatedY >= -scale * 0.62 &&
+        rotatedY <= scale * 0.54 &&
+        Math.abs(rotatedX) <= (scale * 0.52 * (rotatedY + scale * 0.62)) / (scale * 1.06)
+      );
+    case "diamond":
+      return Math.abs(rotatedX) / (scale * 0.54) + Math.abs(rotatedY) / (scale * 0.67) <= 1;
+    case "hexagon":
+      return (
+        Math.abs(rotatedX) <= scale * 0.5 &&
+        Math.abs(rotatedY) <= scale * 0.58 &&
+        Math.abs(rotatedX) / (scale * 0.5) + Math.abs(rotatedY) / (scale * 0.87) <= 1
+      );
+    case "teardrop":
+      return (
+        (rotatedY > -scale * 0.2 &&
+          rotatedX ** 2 + (rotatedY - scale * 0.2) ** 2 <= (scale * 0.48) ** 2) ||
+        (rotatedY <= -scale * 0.2 &&
+          rotatedY >= -scale * 0.72 &&
+          Math.abs(rotatedX) <= ((rotatedY + scale * 0.72) * scale * 0.48) / (scale * 0.52))
+      );
   }
 }
 

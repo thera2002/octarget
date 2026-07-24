@@ -19,16 +19,20 @@ webcam. EXIF orientation is applied by the browser image decoder.
 ## Guided session
 
 1. Print one of the SVG examples without scaling or clipping.
-2. Start the camera and keep the complete six-landmark constellation visible.
-3. Observe the live automatic overlay. A complete constellation is reported as
-   a candidate; it is not an identity claim.
-4. Freeze a reasonably sharp frame and choose **Detect and decode frame**.
-5. If automatic detection fails, select all six landmarks in canonical order: circle, capsule, rounded
+2. Choose **Scan OCTarget**. It starts the camera when needed and searches for
+   the complete six-landmark constellation.
+3. When the app says that the target was found, approach while keeping all six
+   landmarks visible. The scan session needs a projected target width of at
+   least 500 px before it admits payload evidence.
+4. Hold the frame steady while the app confirms the identity from three frames.
+   Only an ECC- and CRC-validated payload is announced as identified.
+5. Freeze a reasonably sharp frame and choose **Detect and decode frame** when
+   you need a diagnostic still-image report instead.
+6. If automatic detection fails, select all six landmarks in canonical order: circle, capsule, rounded
    triangle, diamond, hexagon, and
    teardrop. Six observations make the manual homography overdetermined and less
    sensitive to one imperfect click.
-6. Run **Rectify and decode** after manual selection.
-7. Record distance, view angle category, lighting, and notes.
+7. Run **Rectify and decode** after manual selection.
 8. Download the PNG and JSON report only when the frame is suitable for the
    local research dataset.
 
@@ -39,7 +43,9 @@ Keep the measured target width above the app's 700 px recommendation whenever
 possible. The report includes frame dimensions, automatic or manual observations,
 landmark-polygon area, processing time, payload result, ECC/erasure diagnostics,
 and sampling confidence. The classical detector is an experimental baseline;
-it requires all six landmarks and is not yet a tracking system.
+it requires all six landmarks. The scan session fuses payload evidence, but it
+does not yet re-identify targets after a target switch or provide directional
+guidance.
 
 A valid constellation with an undecodable reference is reported as `approach`,
 not as an unidentified success or a generic failure. Applications may announce

@@ -17,7 +17,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:update": "vitest -u",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "webcam-lab": "vite --config apps/webcam-lab/vite.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
