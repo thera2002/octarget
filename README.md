@@ -4,6 +4,12 @@ OCTarget (Open Constellation Target) is a research-oriented, passive printed
 visual target for long-range discovery and accessible camera guidance. It uses
 six large, asymmetric landmarks around a separate error-corrected payload field.
 
+Its primary accessibility goal is to help blind and low-vision people find and
+identify a target from several metres away. The large constellation is designed
+to be acquired without precisely centring the camera on the payload, unlike a
+QR code, and can therefore provide approach guidance before close-range
+identity decoding.
+
 > **Format version 2 is experimental.** The visual geometry has not completed
 > comparative camera benchmarking and must not be used as a stable archival
 > format or safety-critical navigation aid.
@@ -28,9 +34,10 @@ constellation detector:
 - unit, property, corruption, round-trip, and golden-output tests.
 
 The classical detector is an experimental acquisition baseline. The included
-scan-session state machine fuses soft samples from several frames, but learned
-inference, target re-identification, and mobile demos are not implemented yet;
-manual landmark selection remains available as a diagnostic fallback.
+scan-session state machine accepts a high-quality frame immediately or fuses
+soft samples from up to three frames, but learned inference, target
+re-identification, and mobile demos are not implemented yet; manual landmark
+selection remains available as a diagnostic fallback.
 
 ## Packages
 
@@ -121,3 +128,7 @@ and [system architecture](docs/architecture/system-overview.md).
 Source code is Apache-2.0. No detector models, training data, third-party image
 assets, or benchmark datasets are distributed in this iteration; those assets
 will require explicit, separately documented licenses.
+
+## Authors
+Fabio Bettio - fabio.bettio@gmail.com
+Andrea Ferrero - a.ferrero1971@gmail.com
