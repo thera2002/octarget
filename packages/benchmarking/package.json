@@ -14,7 +14,7 @@
   "scripts": {
     "build": "tsc -b",
     "clean": "rm -rf dist tsconfig.tsbuildinfo reports/*.json",
-    "sweep:distance": "node scripts/run-distance-sweep.mjs",
+    "sweep": "node scripts/run-robustness-sweeps.mjs",
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {

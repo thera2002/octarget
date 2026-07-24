@@ -1,6 +1,14 @@
 export { rasterizeCanonicalTarget } from "./canonical-raster.js";
 export type { CanonicalTargetRaster } from "./canonical-raster.js";
-export { composeDistanceScene } from "./scene.js";
+export { composeScene, projectCanonicalPoint } from "./scene.js";
 export type { SceneOptions } from "./scene.js";
+export { evaluateScene, requiredLandmark } from "./pipeline.js";
+export type { PipelineResult } from "./pipeline.js";
 export { runDistanceSweep } from "./distance-sweep.js";
 export type { DistanceSweepOptions, DistanceSweepPoint } from "./distance-sweep.js";
+export { runShearSweep } from "./shear-sweep.js";
+export type { ShearSweepOptions, ShearSweepPoint } from "./shear-sweep.js";
+export { runRollSweep } from "./roll-sweep.js";
+export type { RollSweepOptions, RollSweepPoint } from "./roll-sweep.js";
+export { runOffCenterSweep } from "./off-center-sweep.js";
+export type { OffCenterSweepOptions, OffCenterSweepPoint } from "./off-center-sweep.js";
