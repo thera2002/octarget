@@ -9,6 +9,10 @@ export default defineConfig({
         import.meta.url
       ).pathname,
       "@octarget/decoder": new URL("./packages/decoder/src/index.ts", import.meta.url).pathname,
+      "@octarget/detector/testing": new URL(
+        "./packages/detector/src/testing/index.ts",
+        import.meta.url
+      ).pathname,
       "@octarget/detector": new URL("./packages/detector/src/index.ts", import.meta.url).pathname,
       "@octarget/geometry": new URL("./packages/geometry/src/index.ts", import.meta.url).pathname,
       "@octarget/svg": new URL("./packages/svg/src/index.ts", import.meta.url).pathname,

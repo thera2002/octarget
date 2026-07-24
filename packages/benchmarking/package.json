@@ -1,0 +1,28 @@
+{
+  "name": "@octarget/benchmarking",
+  "version": "0.1.0-experimental.0",
+  "private": true,
+  "description": "Synthetic full-pipeline robustness benchmarks for OCTarget",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo reports/*.json",
+    "sweep:distance": "node scripts/run-distance-sweep.mjs",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@octarget/core": "workspace:*",
+    "@octarget/decoder": "workspace:*",
+    "@octarget/detector": "workspace:*",
+    "@octarget/geometry": "workspace:*",
+    "@octarget/vision": "workspace:*"
+  },
+  "license": "Apache-2.0"
+}

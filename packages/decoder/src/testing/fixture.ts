@@ -84,6 +84,17 @@ export function renderRectifiedFixture(
   };
 }
 
+/**
+ * Draws the payload-cell lattice for the given symbols directly onto an
+ * existing canonical-scale image, in place. Useful for compositing a full
+ * synthetic target (landmarks and payload) ahead of rectification, as opposed
+ * to `renderRectifiedFixture`'s already-rectified, decoder-only fixtures.
+ */
+export function rasterizePayloadCells(image: GrayImage, symbols: Uint8Array, ink = 10): void {
+  const cells = createPayloadCellLayout(symbols.length);
+  for (const cell of cells) rasterizeCell(image, cell, symbols[cell.index] ?? 0, ink);
+}
+
 /** Encodes a grayscale fixture as a binary PGM (P5) byte sequence. */
 export function encodePortableGraymap(image: GrayImage): Uint8Array {
   const header = new TextEncoder().encode(`P5\n${image.width} ${image.height}\n255\n`);

@@ -70,6 +70,24 @@ importers:
         specifier: ^7.0.6
         version: 7.3.6(@types/node@24.13.3)
 
+  packages/benchmarking:
+    dependencies:
+      "@octarget/core":
+        specifier: workspace:*
+        version: link:../core
+      "@octarget/decoder":
+        specifier: workspace:*
+        version: link:../decoder
+      "@octarget/detector":
+        specifier: workspace:*
+        version: link:../detector
+      "@octarget/geometry":
+        specifier: workspace:*
+        version: link:../geometry
+      "@octarget/vision":
+        specifier: workspace:*
+        version: link:../vision
+
   packages/cli:
     dependencies:
       "@octarget/core":

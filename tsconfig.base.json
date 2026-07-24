@@ -16,7 +16,9 @@
     "paths": {
       "@octarget/core": ["packages/core/src/index.ts"],
       "@octarget/decoder": ["packages/decoder/src/index.ts"],
+      "@octarget/decoder/testing": ["packages/decoder/src/testing/index.ts"],
       "@octarget/detector": ["packages/detector/src/index.ts"],
+      "@octarget/detector/testing": ["packages/detector/src/testing/index.ts"],
       "@octarget/geometry": ["packages/geometry/src/index.ts"],
       "@octarget/svg": ["packages/svg/src/index.ts"],
       "@octarget/tracking": ["packages/tracking/src/index.ts"],
