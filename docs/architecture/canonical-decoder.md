@@ -28,4 +28,4 @@ future multi-frame fusion can combine observations before ECC.
 The initial calibration is tested against deterministic blur, noise, contrast,
 illumination gradients, and localized occlusion. It is not a measured camera
 calibration. Thresholds remain explicit options and must be benchmarked on
-printed targets before the v2 geometry or probability model is stabilized.
+printed targets before the v3 geometry or probability model is stabilized.

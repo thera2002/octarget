@@ -20,18 +20,18 @@ webcam. EXIF orientation is applied by the browser image decoder.
 
 1. Print one of the SVG examples without scaling or clipping.
 2. Choose **Scan OCTarget**. It starts the camera when needed and searches for
-   the complete six-landmark constellation.
+   the complete six-bullseye constellation.
 3. When the app says that the target was found, approach while keeping all six
    landmarks visible. The scan session needs a projected target width of at
-   least 110 px before it admits v2 payload evidence.
+   least 110 px before it admits v3 payload evidence.
 4. A sharp, high-confidence frame with sufficient payload contrast is accepted
    immediately after ECC and CRC validation. Otherwise hold the frame steady
    while the app fuses up to three usable frames before announcing identity.
 5. Freeze a reasonably sharp frame and choose **Detect and decode frame** when
    you need a diagnostic still-image report instead.
-6. If automatic detection fails, select all six landmarks in canonical order: circle, capsule, rounded
-   triangle, diamond, hexagon, and
-   teardrop. Six observations make the manual homography overdetermined and less
+6. If automatic detection fails, select all six bullseye centers in canonical
+   order: upper-left, upper-right, right, lower-right, lower-left, and left.
+   Six observations make the manual homography overdetermined and less
    sensitive to one imperfect click.
 7. Run **Rectify and decode** after manual selection.
 8. Download the PNG and JSON report only when the frame is suitable for the

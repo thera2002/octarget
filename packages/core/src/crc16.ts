@@ -1,4 +1,4 @@
-/** Calculates CRC-16/CCITT-FALSE for compact v2 reference packets. */
+/** Calculates CRC-16/CCITT-FALSE for compact v3 reference packets. */
 export function crc16Ccitt(bytes: Uint8Array): number {
   let crc = 0xffff;
   for (const byte of bytes) {

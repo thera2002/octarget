@@ -33,6 +33,7 @@ let lastTargetSize: { readonly width: number; readonly height: number } | undefi
 let captureSource: CaptureSource | undefined;
 let liveLandmarks: readonly LandmarkObservation[] = [];
 let liveScanTimer: number | undefined;
+let liveScanActive = false;
 let scanInProgress = false;
 const liveAnalysisCanvas = document.createElement("canvas");
 const liveDecodeCanvas = document.createElement("canvas");
@@ -113,6 +114,8 @@ async function toggleFullScan(): Promise<void> {
   }
   scanSession = createScanSession();
   fullScanActive = true;
+  liveLandmarks = [];
+  drawOverlay();
   scanTargetButton.textContent = "Cancel scan";
   if (stream === undefined || video.hidden) {
     await startCamera();
@@ -121,6 +124,7 @@ async function toggleFullScan(): Promise<void> {
     stopFullScan();
     return;
   }
+  if (!shouldContinueLiveScan()) startLiveScan();
   status.textContent = "Scanning for an OCTarget. Keep the complete constellation in view.";
   setScanBadge("Searching", "searching");
 }
@@ -166,7 +170,7 @@ function captureFrame(): void {
   stopFullScan();
   autoDetectButton.disabled = false;
   status.textContent =
-    "Frame frozen. Detect automatically or select the center of landmark 0: the circle.";
+    "Frame frozen. Detect automatically or select the upper-left bullseye first.";
   setScanBadge("Frame ready", "idle");
 }
 
@@ -286,7 +290,9 @@ function prepareLiveOverlay(): void {
 
 function startLiveScan(): void {
   stopLiveScan();
+  liveScanActive = true;
   const scan = (): void => {
+    if (!liveScanActive) return;
     if (video.hidden || video.videoWidth === 0 || video.videoHeight === 0) return;
     if (!scanInProgress) {
       scanInProgress = true;
@@ -296,16 +302,21 @@ function startLiveScan(): void {
         scanInProgress = false;
       }
     }
-    liveScanTimer = window.setTimeout(scan, 350);
+    if (shouldContinueLiveScan()) liveScanTimer = window.setTimeout(scan, 350);
   };
   scan();
 }
 
 function stopLiveScan(): void {
+  liveScanActive = false;
   if (liveScanTimer !== undefined) window.clearTimeout(liveScanTimer);
   liveScanTimer = undefined;
   scanInProgress = false;
   liveLandmarks = [];
+}
+
+function shouldContinueLiveScan(): boolean {
+  return liveScanActive;
 }
 
 function scanLiveFrame(): void {
@@ -414,6 +425,7 @@ function applyScanUpdate(update: ScanUpdate): void {
         : `Target identified after ${update.event.evidenceFrames} frames: ${payloadLabel(update.event.payload)}.`;
     setScanBadge("Identified", "identified");
     stopFullScan();
+    stopLiveScan();
     return;
   }
   if (update.phase === "confirming") {
@@ -495,12 +507,12 @@ function detectFrozenFrame(): void {
 
 function updateCornerState(): void {
   const names = [
-    "landmark 0 circle",
-    "landmark 1 capsule",
-    "landmark 2 rounded triangle",
-    "landmark 3 diamond",
-    "landmark 4 hexagon",
-    "landmark 5 teardrop"
+    "landmark 0 upper-left bullseye",
+    "landmark 1 upper-right bullseye",
+    "landmark 2 right bullseye",
+    "landmark 3 lower-right bullseye",
+    "landmark 4 lower-left bullseye",
+    "landmark 5 left bullseye"
   ];
   if (corners.length < landmarkIndices.length) {
     instruction.textContent = `Select ${names[corners.length]}.`;
@@ -509,7 +521,7 @@ function updateCornerState(): void {
   }
   const valid = Math.abs(polygonArea(corners)) > 1;
   instruction.textContent = valid
-    ? "Six semantic landmark centers selected. Overdetermined rectification is ready."
+    ? "Six bullseye anchor centers selected. Overdetermined rectification is ready."
     : "The selected landmarks are degenerate. Reset and select them in the stated order.";
   rectifyButton.disabled = !valid;
 }
@@ -634,7 +646,7 @@ function downloadFrame(): void {
 function downloadReport(): void {
   if (lastResult === undefined) return;
   const report = {
-    schema: "octarget-webcam-test-v2",
+    schema: "octarget-webcam-test-v3",
     acquisitionState: lastResult.decode.ok ? "identified" : "approach",
     source: {
       ...captureSource,
@@ -643,7 +655,6 @@ function downloadReport(): void {
     },
     manualLandmarks: corners.map((point, selectionIndex) => ({
       index: landmarkIndices[selectionIndex],
-      shape: selectedLandmarks[selectionIndex]?.shape,
       point
     })),
     estimatedTargetPixels: lastTargetSize,

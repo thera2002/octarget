@@ -4,7 +4,7 @@ import { detectClassicalTargets } from "./classical.js";
 import { rasterizeLandmarks } from "./testing/landmarks.js";
 
 describe("detectClassicalTargets", () => {
-  it("finds and semantically labels a clean canonical constellation", () => {
+  it("finds and orders a clean canonical bullseye constellation", () => {
     const frame = rasterizeLandmarks(1000, 1000);
     const detections = detectClassicalTargets(frame, { minimumConfidence: 0.2 });
 
@@ -29,7 +29,21 @@ describe("detectClassicalTargets", () => {
     expect(detectClassicalTargets({ width: 320, height: 240, format: "gray8", data })).toEqual([]);
   });
 
-  it("rejects a geometric six-point spoof without landmark silhouettes or payload lattice", () => {
+  it("retains the bullseye constellation among larger unrelated dark blobs", () => {
+    const frame = rasterizeLandmarks(1000, 1000);
+    for (let index = 0; index < 24; index += 1) {
+      const column = index % 6;
+      const row = Math.floor(index / 6);
+      fillRectangle(frame.data, frame.width, 300 + column * 58, 250 + row * 92, 34, 34);
+    }
+
+    const detection = detectClassicalTargets(frame, { minimumConfidence: 0.2 })[0];
+
+    expect(detection?.landmarks.map(({ index }) => index)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(detection?.verification.landmarkEvidence).toBeGreaterThan(0.75);
+  });
+
+  it("rejects a geometric six-point spoof without bullseye signatures or payload lattice", () => {
     const width = 1000;
     const height = 1000;
     const data = new Uint8Array(width * height).fill(245);

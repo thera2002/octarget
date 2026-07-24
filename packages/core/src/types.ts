@@ -1,4 +1,4 @@
-export const FORMAT_VERSION = 2 as const;
+export const FORMAT_VERSION = 3 as const;
 export const FORMAT_STATUS = "experimental" as const;
 
 export type Polarity = "dark-on-light" | "light-on-dark";

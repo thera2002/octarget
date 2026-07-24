@@ -7,4 +7,4 @@ const result = rectifyPerspective(frame, [topLeft, topRight, bottomRight, bottom
 ```
 
 This phase does not perform automatic target detection. The same rectification
-API will later consume semantic landmark geometry produced by a detector.
+API will later consume ordered anchor geometry produced by a detector.

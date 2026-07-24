@@ -25,7 +25,7 @@ describe("SVG renderer", () => {
     ).toBe(first);
   });
 
-  it("matches the v2 golden digest", () => {
+  it("matches the v3 golden digest", () => {
     const svg = renderTargetSvg(target, {
       physicalWidthMm: 180,
       includeHumanLabel: true,
@@ -33,7 +33,7 @@ describe("SVG renderer", () => {
       includeMetadata: true
     });
     expect(createHash("sha256").update(svg).digest("hex")).toBe(
-      "0164815963cf19b55137ecff18c4cbfabcb6040e05b51ca561367bc47983d8bf"
+      "d9ce5a8151c6b8d899d59353dff11e55a0be8dc0058aeaf98906dc920447cde8"
     );
   });
 
@@ -47,7 +47,7 @@ describe("SVG renderer", () => {
     expect(svg).not.toMatch(/javascript:|<image|<foreignObject/i);
   });
 
-  it("centers a v2 target on an A4 portrait page without changing its symbols", () => {
+  it("centers a v3 target on an A4 portrait page without changing its symbols", () => {
     const svg = renderTargetSvg(target, {
       physicalWidthMm: 190,
       page: "a4-portrait",

@@ -11,7 +11,7 @@ browser, Node, React Native, and Expo runtimes. The original design brief (blind
 accessibility use case, cross-platform constraints, modular architecture) is in
 `docs/initial-prompt.md` — consult it for "why" questions on scope and constraints.
 
-> **Format v2 is experimental.** The visual geometry has not completed comparative camera
+> **Format v3 is experimental.** The visual geometry has not completed comparative camera
 > benchmarking and must not be treated as a stable archival format or safety-critical navigation
 > aid. Be conservative about suggesting breaking changes without noting this.
 
@@ -89,7 +89,7 @@ camera adapters ──> detector ──> vision + geometry ──> decoder
 ImageFrame → pyramid → detector adapter → six keypoints
 → classical landmark refinement → robust homography
 → canonical grayscale image → soft cell samples
-→ multi-frame fusion → Reed–Solomon → CRC-32C → typed payload
+→ quality-gated single-frame decode or multi-frame fusion → Reed–Solomon → CRC-16 → typed payload
 ```
 
 Concrete call chain (see `apps/webcam-lab/src/main.ts`): `detectClassicalTargets` (detector) →
@@ -97,13 +97,13 @@ Concrete call chain (see `apps/webcam-lab/src/main.ts`): `detectClassicalTargets
 internally calls `sampleRectifiedPayload` then `decodeTargetProbabilities` from core).
 
 Only the front half of the pipeline is implemented today: `packages/detector/src/classical.ts` is
-a deterministic baseline (grayscale → Otsu threshold → connected components → coarse shape scoring
-→ constellation search → six-landmark geometric verification). Temporal tracking, multi-frame
-evidence fusion, and learned inference are **not implemented yet**; manual landmark selection
-remains available as a diagnostic fallback.
+a deterministic baseline (grayscale → Otsu threshold → connected components → local bullseye
+topology scoring → constellation search → six-anchor geometric verification). Temporal tracking
+accepts a high-quality frame immediately or fuses up to three frames; learned inference is not
+implemented yet. Manual anchor selection remains available as a diagnostic fallback.
 
 For deeper detail, `docs/architecture/system-overview.md` and
-`docs/architecture/detection-pipeline.md` are authoritative; `docs/format-specification/v2.md`
+`docs/architecture/detection-pipeline.md` are authoritative; `docs/format-specification/v3.md`
 covers the wire format.
 
 ## Testing

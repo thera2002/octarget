@@ -9,7 +9,7 @@ export {
 } from "./layout.js";
 export { decodeReedSolomon, encodeReedSolomon } from "./reed-solomon.js";
 export { FORMAT_STATUS, FORMAT_VERSION, TargetFormatError } from "./types.js";
-export type { LandmarkDefinition, LandmarkShape, PayloadCellDefinition, Point } from "./layout.js";
+export type { LandmarkDefinition, PayloadCellDefinition, Point } from "./layout.js";
 export type { ReedSolomonDecodeResult } from "./reed-solomon.js";
 export type {
   DecodeDiagnostics,

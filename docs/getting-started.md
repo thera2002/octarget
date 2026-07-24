@@ -2,10 +2,10 @@
 
 A short manual for using OCTarget as a library: generating targets, decoding
 them, and running the full camera detection pipeline. See the
-[README](../README.md) for a project overview and [format specification](format-specification/v2.md)
+[README](../README.md) for a project overview and [format specification](format-specification/v3.md)
 for the wire format.
 
-> Format v2 is experimental — see [CLAUDE.md](../CLAUDE.md) for status.
+> Format v3 is experimental — see [CLAUDE.md](../CLAUDE.md) for status.
 
 ## Install
 
@@ -31,7 +31,7 @@ const encoded = encodeTarget({
 });
 ```
 
-V2 accepts a namespace in `0..255` and an identifier in `0..65535`; resolve
+V3 accepts a namespace in `0..255` and an identifier in `0..65535`; resolve
 the resulting reference in your own catalogue.
 
 ## 2. Render it as SVG
@@ -129,14 +129,14 @@ if (detection === undefined) {
 ```
 
 `detectClassicalTargets` is a deterministic baseline (grayscale → threshold →
-connected components → shape scoring → constellation search → geometric
+connected components → local bullseye topology scoring → constellation search → geometric
 verification). It has no temporal tracking or learned inference yet; see
 [docs/architecture/detection-pipeline.md](architecture/detection-pipeline.md)
 for the full pipeline design and current limitations.
 
 ## Where to go next
 
-- [docs/format-specification/v2.md](format-specification/v2.md) — wire format,
+- [docs/format-specification/v3.md](format-specification/v3.md) — wire format,
   payload profiles, error correction.
 - [docs/architecture/system-overview.md](architecture/system-overview.md) —
   package boundaries and data flow.

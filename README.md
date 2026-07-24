@@ -14,21 +14,21 @@ identity decoding.
 > comparative camera benchmarking and must not be used as a stable archival
 > format or safety-critical navigation aid.
 
-The repository currently implements the foundation, v2 target generation,
+The repository currently implements the foundation, v3 target generation,
 canonical raster decoding, projective rectification, and an initial classical
 constellation detector:
 
 - strict TypeScript packages with ESM output;
 - compact long-range museum-ID encoding/decoding;
 - CRC-16, Reed–Solomon over GF(256), and deterministic spatial interleaving;
-- a canonical six-landmark layout and irregular binary payload cells;
+- a canonical six-bullseye-anchor layout and irregular binary payload cells;
 - deterministic, print-sized SVG output;
 - local illumination normalization and probabilistic payload-cell sampling;
 - erasure-aware canonical raster decoding;
 - reproducible PGM fixtures with recorded ground truth and digests;
 - Node.js CLI and an accessible browser preview;
-- deterministic grayscale candidate extraction, coarse landmark shape scoring,
-  and geometric six-landmark verification;
+- deterministic grayscale candidate extraction, local bullseye topology scoring,
+  and geometric six-anchor verification;
 - a local webcam/photo laboratory with live constellation overlay;
 - platform-neutral multi-frame evidence fusion with rate-limited guidance events;
 - unit, property, corruption, round-trip, and golden-output tests.
@@ -101,7 +101,7 @@ const result = decodeRectifiedTarget({
 });
 ```
 
-V2 stores a 8-bit namespace and a 16-bit museum identifier. Applications map
+V3 stores a 8-bit namespace and a 16-bit museum identifier. Applications map
 this compact reference to their own catalogue or resolver.
 
 ## CLI
@@ -120,7 +120,7 @@ octarget encode \
   --output object-42-a4.svg
 ```
 
-The CLI refuses to overwrite existing files. See the [format specification](docs/format-specification/v2.md)
+The CLI refuses to overwrite existing files. See the [format specification](docs/format-specification/v3.md)
 and [system architecture](docs/architecture/system-overview.md).
 
 ## Licensing

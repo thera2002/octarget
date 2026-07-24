@@ -1,6 +1,6 @@
 # @octarget/core
 
-Portable, deterministic primitives for experimental OCTarget format version 2.
+Portable, deterministic primitives for experimental OCTarget format version 3.
 The package has no Node.js, DOM, React, or native-mobile dependency.
 
 ```ts
@@ -13,4 +13,4 @@ const target = encodeTarget({
 const decoded = decodeTargetSymbols(target.symbols);
 ```
 
-Format v2 is experimental and may change after visual benchmarking.
+Format v3 is experimental and may change after visual benchmarking.

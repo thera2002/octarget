@@ -102,7 +102,7 @@ describe("rectified payload decoder", () => {
     });
     const pgm = encodePortableGraymap(fixture.image);
     expect(createHash("sha256").update(pgm).digest("hex")).toBe(
-      "534a8981b39f14b89d32c20ebc839d51004ee1f994b10920786cc1270d85c1b6"
+      "a37e3961296b4cc1859f52bcdc94e3615b85788db20dd0ff071e52f16278aac6"
     );
     expect(normalizeRectifiedImage(fixture.image).data).toHaveLength(320 * 320);
   });

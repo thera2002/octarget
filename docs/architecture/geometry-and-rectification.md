@@ -13,12 +13,12 @@ copy or framework adapter.
 Two rectification entry points are available:
 
 - four ordered corners for synthetic tests or regions with known boundaries;
-- four or more semantic point observations with canonical coordinates.
+- four or more ordered anchor observations with canonical coordinates.
 
-The webcam laboratory uses semantic points because OCTarget deliberately has no
+The webcam laboratory uses anchor points because OCTarget deliberately has no
 continuous outer border. Its guided workflow selects all six landmark centers
 in canonical order and fits an overdetermined homography. Each observation is
-the geometric center of its filled landmark. The observations map directly to
+the geometric center of its bullseye anchor. The observations map directly to
 the canonical landmark definitions used by the automatic detector.
 
 Manual landmark selection establishes only a coarse projective transform. The
@@ -31,5 +31,5 @@ projective homography remains fixed. It corrects small click and rasterization e
 cannot recover information lost when individual cells are optically blurred.
 
 Synthetic end-to-end tests project a canonical raster into a perspective camera
-frame, recover it from semantic landmarks, resample it, and require successful
+frame, recover it from bullseye anchors, resample it, and require successful
 ECC and CRC-validated decoding.

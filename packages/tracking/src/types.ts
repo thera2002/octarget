@@ -29,7 +29,7 @@ export interface ScanObservation {
 }
 
 export interface ScanSessionOptions {
-  /** Minimum target width before v2 large-cell samples are admitted. Default: 110. */
+  /** Minimum target width before v3 large-cell samples are admitted. Default: 110. */
   readonly minimumTargetWidthPixels?: number;
   /** Maximum independent sample frames fused before a result is emitted. Default: 3. */
   readonly minimumEvidenceFrames?: number;

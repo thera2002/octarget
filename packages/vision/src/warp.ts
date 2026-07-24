@@ -118,7 +118,7 @@ export function rectifyPerspective(
 }
 
 /**
- * Rectifies four or more observed semantic points using their canonical target
+ * Rectifies four or more observed anchor points using their canonical target
  * coordinates. This is suitable for manual or detector-produced landmarks.
  */
 export function rectifyFromCorrespondences(

@@ -1,6 +1,3 @@
-export type LandmarkShape =
-  "circle" | "capsule" | "rounded-triangle" | "diamond" | "hexagon" | "teardrop";
-
 export interface Point {
   readonly x: number;
   readonly y: number;
@@ -8,7 +5,6 @@ export interface Point {
 
 export interface LandmarkDefinition {
   readonly index: 0 | 1 | 2 | 3 | 4 | 5;
-  readonly shape: LandmarkShape;
   readonly center: Point;
   readonly scale: number;
   readonly rotation: number;
@@ -24,7 +20,7 @@ export interface PayloadCellDefinition {
 }
 
 export const CANONICAL_SIZE = 1000;
-/** Fixed 72-bit long-range v2 reference. */
+/** Fixed 72-bit long-range v3 reference. */
 export const MAX_PAYLOAD_SYMBOLS = 72;
 const REFERENCE_COLUMNS = 9;
 const REFERENCE_ORIGIN_X = 248;
@@ -34,60 +30,54 @@ const REFERENCE_PITCH = 56;
 export const LANDMARKS: readonly LandmarkDefinition[] = Object.freeze([
   {
     index: 0,
-    shape: "circle",
     center: { x: 126, y: 137 },
-    scale: 74,
+    scale: 112,
     rotation: 0,
     polarity: "dark"
   },
   {
     index: 1,
-    shape: "capsule",
     center: { x: 798, y: 114 },
-    scale: 92,
-    rotation: 24,
+    scale: 112,
+    rotation: 0,
     polarity: "dark"
   },
   {
     index: 2,
-    shape: "rounded-triangle",
     center: { x: 904, y: 522 },
-    scale: 86,
-    rotation: 103,
+    scale: 112,
+    rotation: 0,
     polarity: "dark"
   },
   {
     index: 3,
-    shape: "diamond",
     center: { x: 719, y: 883 },
-    scale: 73,
-    rotation: 13,
+    scale: 112,
+    rotation: 0,
     polarity: "dark"
   },
   {
     index: 4,
-    shape: "hexagon",
     center: { x: 181, y: 824 },
-    scale: 94,
-    rotation: -12,
+    scale: 112,
+    rotation: 0,
     polarity: "dark"
   },
   {
     index: 5,
-    shape: "teardrop",
     center: { x: 79, y: 474 },
-    scale: 69,
-    rotation: 71,
+    scale: 112,
+    rotation: 0,
     polarity: "dark"
   }
 ]);
 
-/** Returns the fixed, interleaved v2 long-range reference-cell layout. */
+/** Returns the fixed, interleaved v3 long-range reference-cell layout. */
 export function createPayloadCellLayout(
   count: number = MAX_PAYLOAD_SYMBOLS
 ): readonly PayloadCellDefinition[] {
   if (count !== MAX_PAYLOAD_SYMBOLS) {
-    throw new RangeError(`OCTarget v2 requires exactly ${MAX_PAYLOAD_SYMBOLS} reference symbols`);
+    throw new RangeError(`OCTarget v3 requires exactly ${MAX_PAYLOAD_SYMBOLS} reference symbols`);
   }
   return Array.from({ length: MAX_PAYLOAD_SYMBOLS }, (_, index) => {
     const physical = (index * 37 + 11) % MAX_PAYLOAD_SYMBOLS;

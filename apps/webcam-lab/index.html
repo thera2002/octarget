@@ -9,7 +9,7 @@
   <body>
     <main>
       <header>
-        <p class="eyebrow">LOCAL IMAGE TEST · EXPERIMENTAL V1</p>
+        <p class="eyebrow">LOCAL IMAGE TEST · EXPERIMENTAL V3</p>
         <h1>OCTarget test</h1>
       </header>
 
@@ -39,7 +39,7 @@
             <canvas id="frame" hidden></canvas>
             <canvas
               id="overlay"
-              aria-label="Captured frame. Select semantic landmark centers in order."
+              aria-label="Captured frame. Select bullseye anchor centers in order."
             ></canvas>
           </div>
           <p id="status" class="status-detail" role="status" aria-live="polite">
@@ -47,8 +47,8 @@
           </p>
           <p id="corner-instruction">
             Live scanning looks for the complete constellation automatically. For diagnostic manual
-            selection, use this order: circle (0), capsule (1), rounded triangle (2), diamond (3),
-            hexagon (4), teardrop (5).
+            selection, use this order: upper-left bullseye (0), upper-right (1), right (2),
+            lower-right (3), lower-left (4), left (5).
           </p>
           <div class="actions">
             <button id="reset-points" type="button" disabled>Reset points</button>

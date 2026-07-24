@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { decodeTargetProbabilities, decodeTargetSymbols, encodeTarget } from "./codec.js";
 
-describe("OCTarget v2 codec", () => {
+describe("OCTarget v3 codec", () => {
   it("round-trips compact museum IDs", () => {
     fc.assert(
       fc.property(

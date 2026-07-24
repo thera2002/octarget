@@ -15,7 +15,7 @@ element<HTMLButtonElement>("download").addEventListener("click", () => {
   const url = URL.createObjectURL(new Blob([currentSvg], { type: "image/svg+xml" }));
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = "octarget-v2.svg";
+  anchor.download = "octarget-v3.svg";
   anchor.click();
   URL.revokeObjectURL(url);
 });

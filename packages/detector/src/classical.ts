@@ -2,8 +2,7 @@ import {
   LANDMARKS,
   createPayloadCellLayout,
   MAX_PAYLOAD_SYMBOLS,
-  type LandmarkDefinition,
-  type LandmarkShape
+  type LandmarkDefinition
 } from "@octarget/core";
 import {
   estimateHomography,
@@ -22,10 +21,12 @@ import type {
 } from "./types.js";
 
 const DEFAULT_MAXIMUM_ANALYSIS_DIMENSION = 960;
+const FALLBACK_MAXIMUM_ANALYSIS_DIMENSION = 1440;
 const DEFAULT_MINIMUM_COMPONENT_AREA = 18;
 const DEFAULT_MINIMUM_CONFIDENCE = 0.42;
-const MAX_GEOMETRY_COMPONENTS = 10;
+const MAX_GEOMETRY_COMPONENTS = 14;
 const MINIMUM_LANDMARK_EVIDENCE = 0.68;
+const MINIMUM_BULLSEYE_EVIDENCE = 0.7;
 const MINIMUM_TARGET_WIDTH_FOR_PAYLOAD_VERIFICATION = 160;
 
 interface Component {
@@ -42,7 +43,7 @@ interface Component {
 interface Hypothesis {
   readonly landmark: LandmarkDefinition;
   readonly component: Component;
-  readonly shapeConfidence: number;
+  readonly anchorConfidence: number;
 }
 
 /** Creates a reusable deterministic detector with immutable options. */
@@ -56,7 +57,7 @@ export function createClassicalDetector(options: ClassicalDetectorOptions = {}):
 }
 
 /**
- * Finds a complete, semantically-labelled OCTarget constellation. The detector
+ * Finds a complete, topologically-verified OCTarget constellation. The detector
  * intentionally reports no partial candidate until it has enough evidence to
  * estimate a reliable projective transform; callers can therefore pass its
  * output directly to the geometry and rectification layers.
@@ -66,23 +67,51 @@ export function detectClassicalTargets(
   options: ClassicalDetectorOptions = {}
 ): readonly ClassicalDetection[] {
   const normalized = normalizeOptions(options);
-  const analysis = makeAnalysisImage(frame, normalized.maximumAnalysisDimension);
+  const dimensions = analysisDimensions(frame, normalized, options.maximumAnalysisDimension === undefined);
+  for (const maximumDimension of dimensions) {
+    const detection = detectAtAnalysisDimension(frame, normalized, maximumDimension);
+    if (detection !== undefined) return [detection];
+  }
+  return [];
+}
+
+function analysisDimensions(
+  frame: ImageFrame,
+  options: Required<ClassicalDetectorOptions>,
+  useDefaultFallback: boolean
+): readonly number[] {
+  const dimensions = [options.maximumAnalysisDimension];
+  const sourceMaximumDimension = Math.max(frame.width, frame.height);
+  const fallback = Math.min(FALLBACK_MAXIMUM_ANALYSIS_DIMENSION, sourceMaximumDimension);
+  if (useDefaultFallback && fallback > options.maximumAnalysisDimension) dimensions.push(fallback);
+  return dimensions;
+}
+
+function detectAtAnalysisDimension(
+  frame: ImageFrame,
+  options: Required<ClassicalDetectorOptions>,
+  maximumAnalysisDimension: number
+): ClassicalDetection | undefined {
+  const analysis = makeAnalysisImage(frame, maximumAnalysisDimension);
   const threshold = otsuThreshold(analysis.gray);
   const components = extractComponents(
     analysis.gray,
     analysis.width,
     analysis.height,
     threshold,
-    normalized.minimumComponentArea
+    options.minimumComponentArea
   )
     .filter((component) => isPlausibleLandmark(component, analysis.width, analysis.height))
-    .sort((left, right) => right.area - left.area)
-    .slice(0, MAX_GEOMETRY_COMPONENTS);
+    .map((component) => ({ component, topologyEvidence: bullseyeEvidence(component, analysis, threshold) }))
+    .filter(({ topologyEvidence }) => topologyEvidence >= MINIMUM_BULLSEYE_EVIDENCE)
+    .sort((left, right) => right.topologyEvidence - left.topologyEvidence || right.component.area - left.component.area)
+    .slice(0, MAX_GEOMETRY_COMPONENTS)
+    .map(({ component }) => component);
 
-  if (components.length < LANDMARKS.length) return [];
+  if (components.length < LANDMARKS.length) return undefined;
   const best = findBestConstellation(components, analysis, threshold);
-  if (best === undefined || best.confidence < normalized.minimumConfidence) return [];
-  return [best];
+  if (best === undefined || best.confidence < options.minimumConfidence) return undefined;
+  return best;
 }
 
 function normalizeOptions(options: ClassicalDetectorOptions): Required<ClassicalDetectorOptions> {
@@ -283,8 +312,7 @@ function describeComponent(values: {
   const major = Math.max(1e-6, (varianceX + varianceY + discriminant) / 2);
   const minor = Math.max(1e-6, (varianceX + varianceY - discriminant) / 2);
   return {
-    // Landmark definitions use the rendered geometric origin, not the mass
-    // centroid. The bounding-box centre stays stable for asymmetric silhouettes.
+    // The bounding-box centre stays stable for the concentric outer ring.
     point: { x: (values.minX + values.maxX) / 2, y: (values.minY + values.maxY) / 2 },
     area: values.area,
     width: values.maxX - values.minX + 1,
@@ -308,25 +336,11 @@ function isPlausibleLandmark(component: Component, width: number, height: number
   );
 }
 
-function scoreShape(shape: LandmarkShape, component: Component): number {
+function scoreAnchorComponent(component: Component): number {
   const axis = component.axisRatio;
   const fill = component.fillRatio;
   const circularity = component.circularity;
-  switch (shape) {
-    case "circle":
-      return average(near(axis, 1, 0.55), near(fill, 0.78, 0.32), near(circularity, 0.82, 0.42));
-    case "capsule":
-      return average(near(axis, 2.15, 1.1), near(fill, 0.62, 0.38), near(circularity, 0.62, 0.4));
-    case "rounded-triangle":
-      return average(near(axis, 1.2, 0.85), near(fill, 0.53, 0.3), near(circularity, 0.54, 0.38));
-    case "diamond":
-      return average(near(axis, 1.05, 0.65), near(fill, 0.5, 0.25), near(circularity, 0.62, 0.4));
-    case "hexagon":
-      return average(near(axis, 1, 0.65), near(fill, 0.67, 0.28), near(circularity, 0.72, 0.36));
-    case "teardrop":
-      return average(near(axis, 1.35, 0.9), near(fill, 0.58, 0.34), near(circularity, 0.56, 0.38));
-  }
-  throw new RangeError("Unsupported landmark shape");
+  return average(near(axis, 1, 0.48), near(fill, 0.66, 0.4), near(circularity, 0.66, 0.46));
 }
 
 function near(value: number, expected: number, tolerance: number): number {
@@ -355,7 +369,7 @@ function findBestConstellation(
       for (let rotation = 0; rotation < ordered.length; rotation += 1) {
         const hypotheses = LANDMARKS.map((landmark, index) => {
           const component = requiredAt(ordered, (index + rotation) % ordered.length);
-          return { landmark, component, shapeConfidence: scoreShape(landmark.shape, component) };
+          return { landmark, component, anchorConfidence: scoreAnchorComponent(component) };
         });
         const detection = evaluateConstellation(hypotheses, analysis, threshold);
         if (
@@ -405,35 +419,34 @@ function evaluateConstellation(
   try {
     if (!hasConsistentWinding(selected)) return undefined;
     const homography = estimateHomography(
-      selected.map(({ landmark, component, shapeConfidence }) => ({
+      selected.map(({ landmark, component, anchorConfidence }) => ({
         source: component.point,
         destination: landmark.center,
-        weight: 0.2 + shapeConfidence
+        weight: 0.2 + anchorConfidence
       }))
     );
-    const errors = selected.map(({ landmark, component, shapeConfidence }) =>
+    const errors = selected.map(({ landmark, component, anchorConfidence }) =>
       reprojectionError(homography, {
         source: component.point,
         destination: landmark.center,
-        weight: 0.2 + shapeConfidence
+        weight: 0.2 + anchorConfidence
       })
     );
     const meanReprojectionError = average(...errors);
     const meanScale = average(...selected.map(({ component }) => Math.sqrt(component.area)));
-    const meanShapeConfidence = average(...selected.map(({ shapeConfidence }) => shapeConfidence));
+    const meanAnchorConfidence = average(...selected.map(({ anchorConfidence }) => anchorConfidence));
     const geometryConfidence = Math.exp(-meanReprojectionError / Math.max(4, meanScale * 1.8));
     const verification = verifyVisualSignature(homography, analysis, threshold);
     if (verification.landmarkEvidence < MINIMUM_LANDMARK_EVIDENCE) {
       return undefined;
     }
     const confidence =
-      meanShapeConfidence * 0.15 + geometryConfidence * 0.45 + verification.landmarkEvidence * 0.4;
+      meanAnchorConfidence * 0.15 + geometryConfidence * 0.45 + verification.landmarkEvidence * 0.4;
     const landmarks: LandmarkObservation[] = selected.map(
-      ({ landmark, component, shapeConfidence }) => ({
+      ({ landmark, component, anchorConfidence }) => ({
         index: landmark.index,
-        shape: landmark.shape,
         point: { x: component.point.x / analysis.scale, y: component.point.y / analysis.scale },
-        confidence: shapeConfidence * geometryConfidence,
+        confidence: anchorConfidence * geometryConfidence,
         scale: Math.sqrt(component.area) / analysis.scale
       })
     );
@@ -480,6 +493,89 @@ function projectedTargetWidthPixels(canonicalToSource: Homography): number {
     (Math.hypot(topRight.x - topLeft.x, topRight.y - topLeft.y) +
       Math.hypot(bottomRight.x - bottomLeft.x, bottomRight.y - bottomLeft.y)) /
     2
+  );
+}
+
+function bullseyeEvidence(
+  component: Component,
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
+  threshold: number
+): number {
+  const radiusX = Math.max(2, component.width / 2);
+  const radiusY = Math.max(2, component.height / 2);
+  const centerDark = sampleDarkFraction(component.point, radiusX * 0.16, radiusY * 0.16, analysis, threshold);
+  const annulusLight =
+    1 - sampleRingDarkFraction(component.point, radiusX * 0.43, radiusY * 0.43, analysis, threshold);
+  const outerRingDark = sampleRingDarkFraction(
+    component.point,
+    radiusX * 0.8,
+    radiusY * 0.8,
+    analysis,
+    threshold
+  );
+  return average(centerDark, annulusLight, outerRingDark);
+}
+
+function sampleDarkFraction(
+  center: Point2D,
+  radiusX: number,
+  radiusY: number,
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
+  threshold: number
+): number {
+  const offsets = [
+    { x: 0, y: 0 },
+    { x: -radiusX, y: 0 },
+    { x: radiusX, y: 0 },
+    { x: 0, y: -radiusY },
+    { x: 0, y: radiusY }
+  ];
+  return average(
+    ...offsets.map((offset) =>
+      isDark(analysis, center.x + offset.x, center.y + offset.y, threshold) ? 1 : 0
+    )
+  );
+}
+
+function sampleRingDarkFraction(
+  center: Point2D,
+  radiusX: number,
+  radiusY: number,
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
+  threshold: number
+): number {
+  const samples = 12;
+  let dark = 0;
+  for (let index = 0; index < samples; index += 1) {
+    const angle = (Math.PI * 2 * index) / samples;
+    if (
+      isDark(
+        analysis,
+        center.x + Math.cos(angle) * radiusX,
+        center.y + Math.sin(angle) * radiusY,
+        threshold
+      )
+    ) {
+      dark += 1;
+    }
+  }
+  return dark / samples;
+}
+
+function isDark(
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
+  x: number,
+  y: number,
+  threshold: number
+): boolean {
+  const column = Math.round(x);
+  const row = Math.round(y);
+  return (
+    column >= 0 &&
+    column < analysis.width &&
+    row >= 0 &&
+    row < analysis.height &&
+    (analysis.gray[row * analysis.width + column] ?? 255) <= threshold
   );
 }
 
@@ -546,40 +642,8 @@ function sampleCanonicalGray(
 }
 
 function isInsideLandmark(landmark: LandmarkDefinition, x: number, y: number): boolean {
-  const radians = (-landmark.rotation * Math.PI) / 180;
-  const rotatedX = x * Math.cos(radians) - y * Math.sin(radians);
-  const rotatedY = x * Math.sin(radians) + y * Math.cos(radians);
-  const scale = landmark.scale;
-  switch (landmark.shape) {
-    case "circle":
-      return rotatedX ** 2 + rotatedY ** 2 <= (scale / 2) ** 2;
-    case "capsule":
-      return (
-        Math.max(Math.abs(rotatedX) - scale * 0.35, 0) ** 2 + rotatedY ** 2 <= (scale * 0.27) ** 2
-      );
-    case "rounded-triangle":
-      return (
-        rotatedY >= -scale * 0.62 &&
-        rotatedY <= scale * 0.54 &&
-        Math.abs(rotatedX) <= (scale * 0.52 * (rotatedY + scale * 0.62)) / (scale * 1.06)
-      );
-    case "diamond":
-      return Math.abs(rotatedX) / (scale * 0.54) + Math.abs(rotatedY) / (scale * 0.67) <= 1;
-    case "hexagon":
-      return (
-        Math.abs(rotatedX) <= scale * 0.5 &&
-        Math.abs(rotatedY) <= scale * 0.58 &&
-        Math.abs(rotatedX) / (scale * 0.5) + Math.abs(rotatedY) / (scale * 0.87) <= 1
-      );
-    case "teardrop":
-      return (
-        (rotatedY > -scale * 0.2 &&
-          rotatedX ** 2 + (rotatedY - scale * 0.2) ** 2 <= (scale * 0.48) ** 2) ||
-        (rotatedY <= -scale * 0.2 &&
-          rotatedY >= -scale * 0.72 &&
-          Math.abs(rotatedX) <= ((rotatedY + scale * 0.72) * scale * 0.48) / (scale * 0.52))
-      );
-  }
+  const radius = Math.hypot(x, y) / (landmark.scale / 2);
+  return radius <= 1 && (radius <= 0.28 || radius >= 0.58);
 }
 
 function hasConsistentWinding(selected: readonly Hypothesis[]): boolean {

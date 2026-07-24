@@ -7,7 +7,7 @@ export interface CliIo {
   readonly stderr: (message: string) => void;
 }
 
-/** Runs the long-range v2 target encoder against injected I/O. */
+/** Runs the long-range v3 target encoder against injected I/O. */
 export async function runCli(arguments_: readonly string[], io: CliIo): Promise<number> {
   try {
     if (arguments_.length === 0 || arguments_.includes("--help") || arguments_.includes("-h")) {
@@ -38,7 +38,7 @@ export async function runCli(arguments_: readonly string[], io: CliIo): Promise<
       includeMetadata: flags.has("metadata")
     };
     await io.writeFile(required(flags, "output"), renderTargetSvg(encodeTarget(input), options));
-    io.stdout(`Wrote experimental OCTarget v2 to ${required(flags, "output")}\n`);
+    io.stdout(`Wrote experimental OCTarget v3 to ${required(flags, "output")}\n`);
     return 0;
   } catch (error) {
     io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
@@ -115,7 +115,7 @@ function parsePage(value: string | undefined): RenderTargetSvgOptions["page"] {
   throw new CliUsageError("page must be a4");
 }
 
-export const HELP = `OCTarget experimental v2 long-range ID encoder
+export const HELP = `OCTarget experimental v3 long-range ID encoder
 
 Usage:
   octarget encode --namespace <0..255> --identifier <0..65535> --output <path> [options]

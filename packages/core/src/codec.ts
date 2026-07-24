@@ -13,11 +13,11 @@ import {
   type SampledSymbol
 } from "./types.js";
 
-const FAMILY_AND_VERSION = 0xd2;
+const FAMILY_AND_VERSION = 0xd3;
 const DATA_BYTE_LENGTH = 6;
 const PARITY_BYTE_LENGTH = 3;
 
-/** Encodes a compact museum reference into the fixed 72-cell v2 payload. */
+/** Encodes a compact museum reference into the fixed 72-cell v3 payload. */
 export function encodeTarget(input: EncodeTargetInput): EncodedTarget {
   const payload = validatePayload(input.payload);
   const packet = Uint8Array.of(
@@ -32,7 +32,7 @@ export function encodeTarget(input: EncodeTargetInput): EncodedTarget {
   if (symbols.length !== MAX_PAYLOAD_SYMBOLS) {
     throw new TargetFormatError(
       "CAPACITY_EXCEEDED",
-      "V2 codeword does not fit its reference lattice"
+      "V3 codeword does not fit its reference lattice"
     );
   }
   return {
@@ -46,7 +46,7 @@ export function encodeTarget(input: EncodeTargetInput): EncodedTarget {
   };
 }
 
-/** Decodes a hard observation of all fixed v2 reference symbols. */
+/** Decodes a hard observation of all fixed v3 reference symbols. */
 export function decodeTargetSymbols(symbols: Uint8Array): DecodeResult {
   return decodeBits(symbols, []);
 }
@@ -54,7 +54,7 @@ export function decodeTargetSymbols(symbols: Uint8Array): DecodeResult {
 /** Decodes soft observations, treating the weakest cells as Reed–Solomon erasures. */
 export function decodeTargetProbabilities(samples: readonly SampledSymbol[]): DecodeResult {
   if (samples.length !== MAX_PAYLOAD_SYMBOLS) {
-    return failure("INVALID_LENGTH", `OCTarget v2 requires ${MAX_PAYLOAD_SYMBOLS} sampled symbols`);
+    return failure("INVALID_LENGTH", `OCTarget v3 requires ${MAX_PAYLOAD_SYMBOLS} sampled symbols`);
   }
   const sorted = [...samples].sort((left, right) => left.index - right.index);
   const bits = new Uint8Array(MAX_PAYLOAD_SYMBOLS);
@@ -95,16 +95,16 @@ export function decodeTargetProbabilities(samples: readonly SampledSymbol[]): De
 
 function decodeBits(bits: Uint8Array, erasures: readonly number[]): DecodeResult {
   if (bits.length !== MAX_PAYLOAD_SYMBOLS) {
-    return failure("INVALID_LENGTH", `OCTarget v2 requires ${MAX_PAYLOAD_SYMBOLS} symbols`);
+    return failure("INVALID_LENGTH", `OCTarget v3 requires ${MAX_PAYLOAD_SYMBOLS} symbols`);
   }
   try {
     const corrected = decodeReedSolomon(bitsToBytes(bits), PARITY_BYTE_LENGTH, erasures);
     const data = corrected.data;
     if (data.length !== DATA_BYTE_LENGTH) {
-      throw new TargetFormatError("INVALID_LENGTH", "Corrected v2 packet has an invalid length");
+      throw new TargetFormatError("INVALID_LENGTH", "Corrected v3 packet has an invalid length");
     }
     if (data[0] !== FAMILY_AND_VERSION) {
-      throw new TargetFormatError("INVALID_FAMILY", "Reference is not an OCTarget v2 ID payload");
+      throw new TargetFormatError("INVALID_FAMILY", "Reference is not an OCTarget v3 ID payload");
     }
     const protectedPacket = data.subarray(0, 4);
     const expectedCrc = readUint16(data, 4);
@@ -139,12 +139,12 @@ function decodeBits(bits: Uint8Array, erasures: readonly number[]): DecodeResult
 
 function validatePayload(payload: IdPayload): IdPayload {
   if (!Number.isInteger(payload.namespace) || payload.namespace < 0 || payload.namespace > 0xff) {
-    throw new TargetFormatError("INVALID_INPUT", "V2 namespace must be an unsigned 8-bit integer");
+    throw new TargetFormatError("INVALID_INPUT", "V3 namespace must be an unsigned 8-bit integer");
   }
   if (payload.identifier < 0n || payload.identifier > 0xffffn) {
     throw new TargetFormatError(
       "INVALID_INPUT",
-      "V2 identifier must be an unsigned 16-bit integer"
+      "V3 identifier must be an unsigned 16-bit integer"
     );
   }
   return payload;

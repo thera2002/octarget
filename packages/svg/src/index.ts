@@ -72,7 +72,7 @@ export function renderTargetSvg(
   }
   lines.push(`  <g id="machine-region" fill="${ink}" stroke="${ink}">`);
   lines.push('    <g id="landmarks">');
-  for (const landmark of LANDMARKS) lines.push(`      ${renderLandmark(landmark)}`);
+  for (const landmark of LANDMARKS) lines.push(`      ${renderLandmark(landmark, ink, paper)}`);
   lines.push("    </g>", '    <g id="payload-cells">');
   for (const cell of cells) {
     lines.push(`      ${renderCell(cell, encoded.symbols[cell.index] ?? 0, ink, paper)}`);
@@ -112,24 +112,10 @@ export function targetSvgDataUrl(
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderTargetSvg(encoded, options))}`;
 }
 
-function renderLandmark(landmark: LandmarkDefinition): string {
+function renderLandmark(landmark: LandmarkDefinition, ink: string, paper: string): string {
   const { x, y } = landmark.center;
-  const scale = landmark.scale;
-  const transform = `translate(${number(x)} ${number(y)}) rotate(${number(landmark.rotation)})`;
-  switch (landmark.shape) {
-    case "circle":
-      return `<circle data-landmark="0" cx="${number(x)}" cy="${number(y)}" r="${number(scale / 2)}"/>`;
-    case "capsule":
-      return `<rect data-landmark="1" x="${number(-scale * 0.62)}" y="${number(-scale * 0.27)}" width="${number(scale * 1.24)}" height="${number(scale * 0.54)}" rx="${number(scale * 0.27)}" transform="${transform}"/>`;
-    case "rounded-triangle":
-      return `<path data-landmark="2" d="M 0 ${number(-scale * 0.62)} C ${number(scale * 0.1)} ${number(-scale * 0.58)} ${number(scale * 0.58)} ${number(scale * 0.35)} ${number(scale * 0.52)} ${number(scale * 0.44)} C ${number(scale * 0.46)} ${number(scale * 0.54)} ${number(-scale * 0.46)} ${number(scale * 0.54)} ${number(-scale * 0.52)} ${number(scale * 0.44)} C ${number(-scale * 0.58)} ${number(scale * 0.35)} ${number(-scale * 0.1)} ${number(-scale * 0.58)} 0 ${number(-scale * 0.62)} Z" transform="${transform}"/>`;
-    case "diamond":
-      return `<path data-landmark="3" d="M 0 ${number(-scale * 0.67)} L ${number(scale * 0.54)} 0 L 0 ${number(scale * 0.67)} L ${number(-scale * 0.54)} 0 Z" transform="${transform}"/>`;
-    case "hexagon":
-      return `<path data-landmark="4" d="M ${number(-scale * 0.5)} ${number(-scale * 0.29)} L 0 ${number(-scale * 0.58)} L ${number(scale * 0.5)} ${number(-scale * 0.29)} L ${number(scale * 0.5)} ${number(scale * 0.29)} L 0 ${number(scale * 0.58)} L ${number(-scale * 0.5)} ${number(scale * 0.29)} Z" transform="${transform}"/>`;
-    case "teardrop":
-      return `<path data-landmark="5" d="M 0 ${number(-scale * 0.72)} C ${number(scale * 0.15)} ${number(-scale * 0.42)} ${number(scale * 0.52)} ${number(-scale * 0.12)} ${number(scale * 0.48)} ${number(scale * 0.2)} A ${number(scale * 0.48)} ${number(scale * 0.45)} 0 1 1 ${number(-scale * 0.48)} ${number(scale * 0.2)} C ${number(-scale * 0.52)} ${number(-scale * 0.12)} ${number(-scale * 0.15)} ${number(-scale * 0.42)} 0 ${number(-scale * 0.72)} Z" transform="${transform}"/>`;
-  }
+  const outer = landmark.scale / 2;
+  return `<g data-landmark="${landmark.index}"><circle cx="${number(x)}" cy="${number(y)}" r="${number(outer)}" fill="${ink}"/><circle cx="${number(x)}" cy="${number(y)}" r="${number(outer * 0.58)}" fill="${paper}" stroke="none"/><circle cx="${number(x)}" cy="${number(y)}" r="${number(outer * 0.28)}" fill="${ink}"/></g>`;
 }
 
 function renderCell(

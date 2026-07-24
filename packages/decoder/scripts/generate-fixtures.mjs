@@ -52,6 +52,6 @@ for (const definition of definitions) {
 }
 await writeFile(
   new URL("../fixtures/manifest.json", import.meta.url),
-  `${JSON.stringify({ format: "octarget-rectified-fixtures-v2", fixtures: manifest }, null, 2)}\n`,
+  `${JSON.stringify({ format: "octarget-rectified-fixtures-v3", fixtures: manifest }, null, 2)}\n`,
   "utf8"
 );

@@ -1,11 +1,9 @@
-import type { LandmarkShape } from "@octarget/core";
 import type { Homography, Point2D } from "@octarget/geometry";
 import type { ImageFrame } from "@octarget/vision";
 
-/** A semantic landmark found in source-image coordinates. */
+/** A topological anchor found in source-image coordinates. */
 export interface LandmarkObservation {
   readonly index: 0 | 1 | 2 | 3 | 4 | 5;
-  readonly shape: LandmarkShape;
   readonly point: Point2D;
   readonly confidence: number;
   readonly scale: number;
