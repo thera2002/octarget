@@ -25,7 +25,13 @@
           <label
             >Print width (mm) <input id="width" type="number" min="20" max="5000" value="180"
           /></label>
-          <label><input id="caption" type="checkbox" /> Include human-readable caption</label>
+          <label class="checkbox-field"><input id="a4" type="checkbox" /> Print on A4 page</label>
+          <label class="checkbox-field"
+            ><input id="caption" type="checkbox" /> Include human-readable caption</label
+          >
+          <label
+            >Custom label <input id="label" type="text" maxlength="200" placeholder="OCTarget ID …"
+          /></label>
           <button type="submit">Generate target</button>
           <button id="download" type="button">Download SVG</button>
           <button id="copy" type="button">Copy SVG</button>

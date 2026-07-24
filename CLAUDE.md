@@ -45,7 +45,7 @@ pnpm vitest run -t "<test name>"
 Run an app locally (Vite dev servers):
 
 ```bash
-pnpm --filter @octarget/web-preview dev   # encode + render preview
+pnpm --filter @octarget/web-octarget-gen dev   # encode + render preview
 pnpm --filter @octarget/webcam-lab dev    # live webcam/photo detection lab
 ```
 

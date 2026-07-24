@@ -9,7 +9,7 @@
     { "path": "./packages/tracking" },
     { "path": "./packages/vision" },
     { "path": "./packages/cli" },
-    { "path": "./apps/web-preview" },
+    { "path": "./apps/web-octarget-gen" },
     { "path": "./apps/webcam-lab" }
   ]
 }

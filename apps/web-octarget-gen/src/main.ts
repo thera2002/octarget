@@ -36,9 +36,12 @@ function generate(): void {
         identifier: BigInt(element<HTMLInputElement>("identifier").value)
       }
     });
+    const label = element<HTMLInputElement>("label").value.trim();
     currentSvg = renderTargetSvg(encoded, {
       physicalWidthMm: Number(element<HTMLInputElement>("width").value),
-      includeHumanLabel: element<HTMLInputElement>("caption").checked
+      ...(element<HTMLInputElement>("a4").checked ? { page: "a4-portrait" } : {}),
+      includeHumanLabel: element<HTMLInputElement>("caption").checked,
+      ...(label.length > 0 ? { label } : {})
     });
     preview.innerHTML = currentSvg;
     status.textContent = `${encoded.symbols.length} large symbols, ${encoded.parityByteLength} ECC bytes.`;

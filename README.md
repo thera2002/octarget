@@ -61,7 +61,7 @@ workers, React Native, Expo JavaScript runtimes, and future native bindings.
 ```bash
 npm run check
 npm run build
-npm run web-preview
+npm run web-octarget-gen
 npm run webcam-lab
 ```
 

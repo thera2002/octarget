@@ -9,9 +9,9 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "build": "tsc -b --pretty false && vite build apps/web-preview && vite build --config apps/webcam-lab/vite.config.ts",
+    "build": "tsc -b --pretty false && vite build apps/web-octarget-gen && vite build --config apps/webcam-lab/vite.config.ts",
     "check": "eslint . && tsc -b --pretty false && vitest run",
-    "clean": "tsc -b --clean && rm -rf apps/web-preview/.typecheck apps/web-preview/dist apps/webcam-lab/dist",
+    "clean": "tsc -b --clean && rm -rf apps/web-octarget-gen/.typecheck apps/web-octarget-gen/dist apps/webcam-lab/dist",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
@@ -19,7 +19,7 @@
     "test:update": "vitest -u",
     "typecheck": "tsc -b --pretty false",
     "webcam-lab": "vite --config apps/webcam-lab/vite.config.ts",
-    "web-preview": "vite apps/web-preview"
+    "web-octarget-gen": "vite apps/web-octarget-gen"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",

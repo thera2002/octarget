@@ -32,7 +32,7 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@24.13.3)
 
-  apps/web-preview:
+  apps/web-octarget-gen:
     dependencies:
       "@octarget/core":
         specifier: workspace:*

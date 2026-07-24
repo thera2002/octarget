@@ -1,5 +1,5 @@
 {
-  "name": "@octarget/web-preview",
+  "name": "@octarget/web-octarget-gen",
   "version": "0.1.0-experimental.0",
   "private": true,
   "type": "module",

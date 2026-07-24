@@ -3,5 +3,5 @@ dist/
 coverage/
 *.tsbuildinfo
 .DS_Store
-apps/web-preview/generated/
+apps/web-octarget-gen/generated/
 **/.typecheck/
