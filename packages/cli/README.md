@@ -2,12 +2,10 @@
 
 ```bash
 octarget encode \
-  --profile compact-url \
-  --resolver museum \
-  --identifier object-1234 \
+  --namespace 7 \
+  --identifier 42 \
   --width-mm 180 \
-  --ecc high \
-  --output object-1234.svg
+  --output object-42.svg
 ```
 
 The CLI refuses to overwrite an existing output file.

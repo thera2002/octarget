@@ -8,8 +8,7 @@ import { rectifyFromCorrespondences, rectifyPerspective, warpPerspective } from 
 describe("perspective rectification", () => {
   it("round-trips a projected target into the canonical decoder", () => {
     const target = encodeTarget({
-      payload: { type: "id", namespace: 15, identifier: 998_877n },
-      errorCorrection: "maximum"
+      payload: { type: "id", namespace: 15, identifier: 998n }
     });
     const canonical = renderRectifiedFixture(target, {
       width: 700,

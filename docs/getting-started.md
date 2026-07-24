@@ -2,10 +2,10 @@
 
 A short manual for using OCTarget as a library: generating targets, decoding
 them, and running the full camera detection pipeline. See the
-[README](../README.md) for a project overview and [format specification](format-specification/v1.md)
+[README](../README.md) for a project overview and [format specification](format-specification/v2.md)
 for the wire format.
 
-> Format v1 is experimental — see [CLAUDE.md](../CLAUDE.md) for status.
+> Format v2 is experimental — see [CLAUDE.md](../CLAUDE.md) for status.
 
 ## Install
 
@@ -27,20 +27,12 @@ interleaved symbol array. It performs no rendering or I/O.
 import { encodeTarget } from "@octarget/core";
 
 const encoded = encodeTarget({
-  payload: { type: "id", namespace: 7, identifier: 42n },
-  errorCorrection: "high" // "medium" | "high" | "maximum"
+  payload: { type: "id", namespace: 7, identifier: 42n }
 });
 ```
 
-A compact-URL payload carries a resolver name and an opaque token, not an
-arbitrary URL:
-
-```ts
-const encoded = encodeTarget({
-  payload: { type: "compact-url", resolver: "museum", identifier: "object-1234" },
-  errorCorrection: "high"
-});
-```
+V2 accepts a namespace in `0..255` and an identifier in `0..65535`; resolve
+the resulting reference in your own catalogue.
 
 ## 2. Render it as SVG
 
@@ -69,11 +61,9 @@ await writeFile("object-42.svg", svg, "utf8");
 
 ```bash
 octarget encode \
-  --profile id \
   --namespace 7 \
   --identifier 42 \
   --width-mm 180 \
-  --ecc high \
   --output object-42.svg
 ```
 
@@ -146,7 +136,7 @@ for the full pipeline design and current limitations.
 
 ## Where to go next
 
-- [docs/format-specification/v1.md](format-specification/v1.md) — wire format,
+- [docs/format-specification/v2.md](format-specification/v2.md) — wire format,
   payload profiles, error correction.
 - [docs/architecture/system-overview.md](architecture/system-overview.md) —
   package boundaries and data flow.

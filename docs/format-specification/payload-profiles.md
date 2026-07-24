@@ -1,17 +1,6 @@
 # Payload profiles
 
-## ID
-
-The ID payload is exactly ten bytes: a 16-bit namespace followed by an unsigned
-64-bit identifier. This is the preferred v0 profile for range and reliability.
-
-## Compact URL
-
-Compact URL payloads contain a one-byte resolver byte length, 1–12 UTF-8 bytes,
-a one-byte identifier byte length, and 1–24 UTF-8 bytes. They do not contain a
-trusted URL. Applications resolve them through an explicit registry and decide
-whether to present or open the resulting HTTP(S) URL.
-
-Text and raw-binary profiles are reserved but unsupported in Phase 1. Calls must
-not encode them under another profile. Future profiles require a format revision
-or an explicitly compatible profile code.
+Version 2 has one active profile: the long-range museum ID described in
+[v2.md](v2.md). It carries an 8-bit namespace and 16-bit identifier. Compact
+URLs, text, raw binary, variable payload lengths, and selectable ECC are not
+part of the active format because they would reduce long-range cell size.

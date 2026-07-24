@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LANDMARKS, MAX_PAYLOAD_SYMBOLS, createPayloadCellLayout } from "./layout.js";
 
-describe("v1 reference geometry", () => {
+describe("v2 long-range reference geometry", () => {
   it("keeps every reference primitive inside its reserved central region", () => {
     const cells = createPayloadCellLayout(MAX_PAYLOAD_SYMBOLS);
     for (const cell of cells) {

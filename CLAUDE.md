@@ -11,7 +11,7 @@ browser, Node, React Native, and Expo runtimes. The original design brief (blind
 accessibility use case, cross-platform constraints, modular architecture) is in
 `docs/initial-prompt.md` — consult it for "why" questions on scope and constraints.
 
-> **Format v1 is experimental.** The visual geometry has not completed comparative camera
+> **Format v2 is experimental.** The visual geometry has not completed comparative camera
 > benchmarking and must not be treated as a stable archival format or safety-critical navigation
 > aid. Be conservative about suggesting breaking changes without noting this.
 
@@ -61,15 +61,15 @@ pnpm --filter @octarget/decoder fixtures:generate
 Monorepo layout: `packages/*` (library code) + `apps/*` (Vite web apps), wired together with pnpm
 workspaces and TypeScript project references (`tsc -b`).
 
-| Package               | Runtime             | Responsibility                                    |
-| ---------------------- | ------------------- | -------------------------------------------------- |
-| `@octarget/core`       | JavaScript ES2022   | Format, payloads, ECC, layout, canonical decode    |
-| `@octarget/decoder`    | JavaScript ES2022   | Rectified raster normalization and soft sampling   |
-| `@octarget/detector`   | JavaScript ES2022   | Classical constellation candidate detection        |
-| `@octarget/geometry`   | JavaScript ES2022   | Homography, projection, inversion, and RANSAC      |
-| `@octarget/vision`     | JavaScript ES2022   | Platform-neutral warp and rectification            |
-| `@octarget/svg`        | Browser and Node.js | Deterministic SVG, Blob, and data URL output       |
-| `@octarget/cli`        | Node.js 20+         | Safe command-line file generation                  |
+| Package              | Runtime             | Responsibility                                   |
+| -------------------- | ------------------- | ------------------------------------------------ |
+| `@octarget/core`     | JavaScript ES2022   | Format, payloads, ECC, layout, canonical decode  |
+| `@octarget/decoder`  | JavaScript ES2022   | Rectified raster normalization and soft sampling |
+| `@octarget/detector` | JavaScript ES2022   | Classical constellation candidate detection      |
+| `@octarget/geometry` | JavaScript ES2022   | Homography, projection, inversion, and RANSAC    |
+| `@octarget/vision`   | JavaScript ES2022   | Platform-neutral warp and rectification          |
+| `@octarget/svg`      | Browser and Node.js | Deterministic SVG, Blob, and data URL output     |
+| `@octarget/cli`      | Node.js 20+         | Safe command-line file generation                |
 
 Dependencies flow one way — `core` and `geometry` have zero runtime deps, and `core`/`decoder` use
 no DOM/Node-specific API (portable to browser, Node, workers, React Native, Expo):
@@ -103,7 +103,7 @@ evidence fusion, and learned inference are **not implemented yet**; manual landm
 remains available as a diagnostic fallback.
 
 For deeper detail, `docs/architecture/system-overview.md` and
-`docs/architecture/detection-pipeline.md` are authoritative; `docs/format-specification/v1.md`
+`docs/architecture/detection-pipeline.md` are authoritative; `docs/format-specification/v2.md`
 covers the wire format.
 
 ## Testing
@@ -119,11 +119,9 @@ files.
 
 ```bash
 octarget encode \
-  --profile id \
   --namespace 7 \
   --identifier 42 \
   --width-mm 180 \
-  --ecc high \
   --output object-42.svg
 ```
 

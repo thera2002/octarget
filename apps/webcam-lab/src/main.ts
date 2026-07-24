@@ -41,7 +41,7 @@ let fullScanActive = false;
 const landmarkIndices = [0, 1, 2, 3, 4, 5] as const;
 const selectedLandmarks = landmarkIndices.map((index) => requiredAt(LANDMARKS, index));
 const canonicalLandmarks = selectedLandmarks.map(({ center }) => center);
-const MINIMUM_RECOMMENDED_TARGET_PIXELS = 700;
+const MINIMUM_RECOMMENDED_TARGET_PIXELS = 180;
 const MAXIMUM_IMAGE_DIMENSION = 4096;
 
 type CaptureSource =
@@ -377,7 +377,9 @@ function processFullScanFrame(detectionConfidence: number): void {
     const update = scanSession.observe({
       detectionConfidence,
       targetWidthPixels: Math.min(targetSize.width, targetSize.height),
-      samples: result.sampling.samples
+      samples: result.sampling.samples,
+      meanSampleConfidence: result.sampling.diagnostics.meanConfidence,
+      outlineContrast: result.sampling.diagnostics.outlineContrast
     });
     resultOutput.textContent = stringify({
       scan: update,
@@ -406,7 +408,10 @@ function applyScanUpdate(update: ScanUpdate): void {
     return;
   }
   if (update.event?.type === "identified") {
-    status.textContent = `Target identified after ${update.event.evidenceFrames} frames: ${payloadLabel(update.event.payload)}.`;
+    status.textContent =
+      update.event.evidenceFrames === 1
+        ? `Target identified from one high-quality frame: ${payloadLabel(update.event.payload)}.`
+        : `Target identified after ${update.event.evidenceFrames} frames: ${payloadLabel(update.event.payload)}.`;
     setScanBadge("Identified", "identified");
     stopFullScan();
     return;
@@ -457,10 +462,7 @@ function renderRectified(image: {
 }
 
 function payloadLabel(payload: TargetPayload): string {
-  if (payload.type === "id") {
-    return `ID ${payload.namespace}:${payload.identifier.toString()}`;
-  }
-  return `reference ${payload.resolver}:${payload.identifier}`;
+  return `ID ${payload.namespace}:${payload.identifier.toString()}`;
 }
 
 function detectFrozenFrame(): void {
@@ -632,7 +634,7 @@ function downloadFrame(): void {
 function downloadReport(): void {
   if (lastResult === undefined) return;
   const report = {
-    schema: "octarget-webcam-test-v1",
+    schema: "octarget-webcam-test-v2",
     acquisitionState: lastResult.decode.ok ? "identified" : "approach",
     source: {
       ...captureSource,

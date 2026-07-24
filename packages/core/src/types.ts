@@ -1,40 +1,31 @@
-export const FORMAT_VERSION = 1 as const;
+export const FORMAT_VERSION = 2 as const;
 export const FORMAT_STATUS = "experimental" as const;
 
-export type PayloadProfile = "id" | "compact-url";
-export type ErrorCorrectionLevel = "medium" | "high" | "maximum";
 export type Polarity = "dark-on-light" | "light-on-dark";
 
+/** A compact museum reference designed for long-range acquisition. */
 export interface IdPayload {
   readonly type: "id";
+  /** Institution or collection namespace, 0–255. */
   readonly namespace: number;
+  /** Object reference within the namespace, 0–65,535. */
   readonly identifier: bigint;
 }
 
-export interface CompactUrlPayload {
-  readonly type: "compact-url";
-  readonly resolver: string;
-  readonly identifier: string;
-}
-
-export type TargetPayload = IdPayload | CompactUrlPayload;
-export type DecodedPayload = TargetPayload;
+export type TargetPayload = IdPayload;
+export type DecodedPayload = IdPayload;
 
 export interface EncodeTargetInput {
-  readonly payload: TargetPayload;
-  readonly profile?: PayloadProfile;
-  readonly errorCorrection?: ErrorCorrectionLevel;
+  readonly payload: IdPayload;
 }
 
 export interface EncodedTarget {
   readonly formatVersion: typeof FORMAT_VERSION;
   readonly formatStatus: typeof FORMAT_STATUS;
-  readonly profile: PayloadProfile;
-  readonly errorCorrection: ErrorCorrectionLevel;
-  readonly payload: TargetPayload;
-  /** Systematic Reed–Solomon codeword before spatial interleaving. */
+  readonly payload: IdPayload;
+  /** Reed–Solomon codeword before spatial placement. */
   readonly codeword: Uint8Array;
-  /** Bits in canonical spatial-cell order. */
+  /** Bits in canonical large-cell order. */
   readonly symbols: Uint8Array;
   readonly dataByteLength: number;
   readonly parityByteLength: number;
@@ -56,8 +47,7 @@ export interface DecodeDiagnostics {
 
 export interface DecodeSuccess {
   readonly ok: true;
-  readonly payload: DecodedPayload;
-  readonly profile: PayloadProfile;
+  readonly payload: IdPayload;
   readonly formatVersion: typeof FORMAT_VERSION;
   readonly diagnostics: DecodeDiagnostics;
 }
@@ -71,7 +61,6 @@ export type DecodeResult = DecodeSuccess | DecodeFailure;
 
 export type TargetFormatErrorCode =
   | "INVALID_INPUT"
-  | "UNSUPPORTED_PROFILE"
   | "UNSUPPORTED_VERSION"
   | "CAPACITY_EXCEEDED"
   | "INVALID_FAMILY"

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" role="img" aria-labelledby="title desc">
+  <title id="title">Museum object 42</title>
+  <desc id="desc">Experimental OCTarget format version 2, long-range ID profile</desc>
+  <g id="page-target" transform="translate(19.414 55.212) scale(0.171)">
+  <rect id="background" x="-55" y="-55" width="1110" height="1200" fill="#fff"/>
+  <g id="machine-region" fill="#000" stroke="#000">
+    <g id="landmarks">
+      <circle data-landmark="0" cx="126" cy="137" r="37"/>
+      <rect data-landmark="1" x="-57.04" y="-24.84" width="114.08" height="49.68" rx="24.84" transform="translate(798 114) rotate(24)"/>
+      <path data-landmark="2" d="M 0 -53.32 C 8.6 -49.88 49.88 30.1 44.72 37.84 C 39.56 46.44 -39.56 46.44 -44.72 37.84 C -49.88 30.1 -8.6 -49.88 0 -53.32 Z" transform="translate(904 522) rotate(103)"/>
+      <path data-landmark="3" d="M 0 -48.91 L 39.42 0 L 0 48.91 L -39.42 0 Z" transform="translate(719 883) rotate(13)"/>
+      <path data-landmark="4" d="M -47 -27.26 L 0 -54.52 L 47 -27.26 L 47 27.26 L 0 54.52 L -47 27.26 Z" transform="translate(181 824) rotate(-12)"/>
+      <path data-landmark="5" d="M 0 -49.68 C 10.35 -28.98 35.88 -8.28 33.12 13.8 A 33.12 31.05 0 1 1 -33.12 13.8 C -35.88 -8.28 -10.35 -28.98 0 -49.68 Z" transform="translate(79 474) rotate(71)"/>
+    </g>
+    <g id="payload-cells">
+      <circle data-cell="0" fill="#000" stroke="#000" stroke-width="0" cx="384.515" cy="358.233" r="21.792"/>
+      <path data-cell="1" fill="#000" stroke="#000" stroke-width="0" d="M 0 -21.547 L 21.547 0 L 0 21.547 L -21.547 0 Z" transform="translate(439.482 583.501) rotate(-2)"/>
+      <rect data-cell="2" fill="#fff" stroke="#000" stroke-width="2.2" x="473.115" y="346.864" width="52.653" height="22.276" rx="11.138" transform="rotate(-75 499.442 358.002)"/>
+      <circle data-cell="3" fill="#000" stroke="#000" stroke-width="0" cx="554.549" cy="581.457" r="21.953"/>
+      <path data-cell="4" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -20.856 L 20.856 0 L 0 20.856 L -20.856 0 Z" transform="translate(611.158 359.523) rotate(46)"/>
+      <rect data-cell="5" fill="#fff" stroke="#000" stroke-width="2.2" x="639.23" y="568.391" width="52.535" height="22.227" rx="11.113" transform="rotate(-65 665.498 579.504)"/>
+      <circle data-cell="6" fill="#000" stroke="#000" stroke-width="0" cx="721.923" cy="359.657" r="21.847"/>
+      <path data-cell="7" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -21.697 L 21.697 0 L 0 21.697 L -21.697 0 Z" transform="translate(275.396 639.114) rotate(4)"/>
+      <rect data-cell="8" fill="#fff" stroke="#000" stroke-width="2.2" x="302.585" y="402.929" width="56.409" height="23.865" rx="11.933" transform="rotate(-84 330.789 414.861)"/>
+      <path data-cell="9" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -21.473 L 21.473 0 L 0 21.473 L -21.473 0 Z" transform="translate(383.961 638.777) rotate(37)"/>
+      <rect data-cell="10" fill="#fff" stroke="#000" stroke-width="2.2" x="417.684" y="401.132" width="52.299" height="22.126" rx="11.063" transform="rotate(20 443.834 412.195)"/>
+      <circle data-cell="11" fill="#fff" stroke="#000" stroke-width="2.2" cx="496.336" cy="637.373" r="20.002"/>
+      <path data-cell="12" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -21.992 L 21.992 0 L 0 21.992 L -21.992 0 Z" transform="translate(555.356 413.148) rotate(-39)"/>
+      <rect data-cell="13" fill="#000" stroke="#000" stroke-width="0" x="583.852" y="626.473" width="54.394" height="23.013" rx="11.506" transform="rotate(72 611.049 637.98)"/>
+      <circle data-cell="14" fill="#000" stroke="#000" stroke-width="0" cx="665.707" cy="413.852" r="20.928"/>
+      <path data-cell="15" fill="#000" stroke="#000" stroke-width="0" d="M 0 -20.176 L 20.176 0 L 0 20.176 L -20.176 0 Z" transform="translate(721.721 639.517) rotate(80)"/>
+      <rect data-cell="16" fill="#fff" stroke="#000" stroke-width="2.2" x="246.787" y="456.157" width="56.374" height="23.85" rx="11.925" transform="rotate(-21 274.974 468.082)"/>
+      <circle data-cell="17" fill="#fff" stroke="#000" stroke-width="2.2" cx="327.756" cy="693.328" r="21.923"/>
+      <rect data-cell="18" fill="#fff" stroke="#000" stroke-width="2.2" x="360.297" y="457.128" width="53.871" height="22.792" rx="11.396" transform="rotate(-35 387.233 468.524)"/>
+      <circle data-cell="19" fill="#fff" stroke="#000" stroke-width="2.2" cx="441.285" cy="692.368" r="20.395"/>
+      <path data-cell="20" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -20.582 L 20.582 0 L 0 20.582 L -20.582 0 Z" transform="translate(495.659 471.059) rotate(28)"/>
+      <rect data-cell="21" fill="#fff" stroke="#000" stroke-width="2.2" x="524.035" y="681.818" width="55.222" height="23.363" rx="11.681" transform="rotate(14 551.645 693.499)"/>
+      <circle data-cell="22" fill="#fff" stroke="#000" stroke-width="2.2" cx="609.235" cy="468.697" r="20.804"/>
+      <path data-cell="23" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -20.684 L 20.684 0 L 0 20.684 L -20.684 0 Z" transform="translate(664.442 693.773) rotate(-79)"/>
+      <rect data-cell="24" fill="#fff" stroke="#000" stroke-width="2.2" x="696.662" y="459.487" width="52.537" height="22.227" rx="11.114" transform="rotate(82 722.931 470.601)"/>
+      <circle data-cell="25" fill="#fff" stroke="#000" stroke-width="2.2" cx="274.32" cy="302.606" r="21.076"/>
+      <path data-cell="26" fill="#000" stroke="#000" stroke-width="0" d="M 0 -21.923 L 21.923 0 L 0 21.923 L -21.923 0 Z" transform="translate(328.926 527.915) rotate(-82)"/>
+      <circle data-cell="27" fill="#fff" stroke="#000" stroke-width="2.2" cx="383.261" cy="303.916" r="20.44"/>
+      <path data-cell="28" fill="#000" stroke="#000" stroke-width="0" d="M 0 -20.219 L 20.219 0 L 0 20.219 L -20.219 0 Z" transform="translate(439.62 526.327) rotate(-84)"/>
+      <rect data-cell="29" fill="#fff" stroke="#000" stroke-width="2.2" x="471.892" y="287.46" width="55.63" height="23.536" rx="11.768" transform="rotate(0 499.707 299.228)"/>
+      <circle data-cell="30" fill="#000" stroke="#000" stroke-width="0" cx="553.983" cy="525.219" r="21.646"/>
+      <path data-cell="31" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -20.015 L 20.015 0 L 0 20.015 L -20.015 0 Z" transform="translate(610.774 301.99) rotate(-18)"/>
+      <rect data-cell="32" fill="#000" stroke="#000" stroke-width="0" x="640.073" y="512.254" width="54.136" height="22.904" rx="11.452" transform="rotate(64 667.141 523.706)"/>
+      <circle data-cell="33" fill="#000" stroke="#000" stroke-width="0" cx="721.758" cy="299.608" r="21.577"/>
+      <path data-cell="34" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -21.706 L 21.706 0 L 0 21.706 L -21.706 0 Z" transform="translate(271.335 579.003) rotate(2)"/>
+      <rect data-cell="35" fill="#fff" stroke="#000" stroke-width="2.2" x="300.392" y="344.043" width="56.991" height="24.112" rx="12.056" transform="rotate(60 328.887 356.099)"/>
+      <path data-cell="36" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -20.178 L 20.178 0 L 0 20.178 L -20.178 0 Z" transform="translate(387.493 583.481) rotate(75)"/>
+      <rect data-cell="37" fill="#fff" stroke="#000" stroke-width="2.2" x="414.663" y="345.681" width="56.413" height="23.867" rx="11.934" transform="rotate(69 442.869 357.615)"/>
+      <circle data-cell="38" fill="#fff" stroke="#000" stroke-width="2.2" cx="496.407" cy="580.308" r="20.601"/>
+      <path data-cell="39" fill="#000" stroke="#000" stroke-width="0" d="M 0 -21.74 L 21.74 0 L 0 21.74 L -21.74 0 Z" transform="translate(551.919 356.539) rotate(6)"/>
+      <rect data-cell="40" fill="#fff" stroke="#000" stroke-width="2.2" x="583.594" y="572.36" width="54.756" height="23.166" rx="11.583" transform="rotate(37 610.972 583.943)"/>
+      <circle data-cell="41" fill="#fff" stroke="#000" stroke-width="2.2" cx="667.645" cy="358.955" r="21.286"/>
+      <path data-cell="42" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -21.263 L 21.263 0 L 0 21.263 L -21.263 0 Z" transform="translate(721.094 580.136) rotate(65)"/>
+      <rect data-cell="43" fill="#000" stroke="#000" stroke-width="0" x="245.774" y="399.476" width="55.91" height="23.654" rx="11.827" transform="rotate(77 273.729 411.303)"/>
+      <circle data-cell="44" fill="#fff" stroke="#000" stroke-width="2.2" cx="328.801" cy="638.08" r="20.357"/>
+      <rect data-cell="45" fill="#fff" stroke="#000" stroke-width="2.2" x="360.692" y="403.497" width="53.915" height="22.81" rx="11.405" transform="rotate(-49 387.649 414.902)"/>
+      <circle data-cell="46" fill="#000" stroke="#000" stroke-width="0" cx="442.393" cy="637.558" r="20.764"/>
+      <path data-cell="47" fill="#000" stroke="#000" stroke-width="0" d="M 0 -21.712 L 21.712 0 L 0 21.712 L -21.712 0 Z" transform="translate(495.451 414.83) rotate(2)"/>
+      <rect data-cell="48" fill="#000" stroke="#000" stroke-width="0" x="527.865" y="625.308" width="55.115" height="23.318" rx="11.659" transform="rotate(-70 555.422 636.967)"/>
+      <circle data-cell="49" fill="#fff" stroke="#000" stroke-width="2.2" cx="607.292" cy="414.803" r="20.439"/>
+      <path data-cell="50" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -20.359 L 20.359 0 L 0 20.359 L -20.359 0 Z" transform="translate(666.279 637.824) rotate(26)"/>
+      <rect data-cell="51" fill="#fff" stroke="#000" stroke-width="2.2" x="695.387" y="404.039" width="52.77" height="22.326" rx="11.163" transform="rotate(-29 721.772 415.202)"/>
+      <circle data-cell="52" fill="#000" stroke="#000" stroke-width="0" cx="275.299" cy="693.027" r="21.943"/>
+      <path data-cell="53" fill="#000" stroke="#000" stroke-width="0" d="M 0 -20.563 L 20.563 0 L 0 20.563 L -20.563 0 Z" transform="translate(329.453 467.199) rotate(-39)"/>
+      <circle data-cell="54" fill="#000" stroke="#000" stroke-width="0" cx="386.311" cy="693.019" r="21.195"/>
+      <path data-cell="55" fill="#000" stroke="#000" stroke-width="0" d="M 0 -20.353 L 20.353 0 L 0 20.353 L -20.353 0 Z" transform="translate(443.599 468.491) rotate(81)"/>
+      <rect data-cell="56" fill="#fff" stroke="#000" stroke-width="2.2" x="471.226" y="679.207" width="56.911" height="24.078" rx="12.039" transform="rotate(35 499.681 691.246)"/>
+      <circle data-cell="57" fill="#000" stroke="#000" stroke-width="0" cx="552.427" cy="470.346" r="21.655"/>
+      <path data-cell="58" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -21.651 L 21.651 0 L 0 21.651 L -21.651 0 Z" transform="translate(609.786 695.321) rotate(-51)"/>
+      <rect data-cell="59" fill="#000" stroke="#000" stroke-width="0" x="639.986" y="458.007" width="55.9" height="23.65" rx="11.825" transform="rotate(30 667.936 469.832)"/>
+      <circle data-cell="60" fill="#fff" stroke="#000" stroke-width="2.2" cx="719.536" cy="694.711" r="21.207"/>
+      <path data-cell="61" fill="#000" stroke="#000" stroke-width="0" d="M 0 -21.273 L 21.273 0 L 0 21.273 L -21.273 0 Z" transform="translate(273.381 527.54) rotate(66)"/>
+      <rect data-cell="62" fill="#fff" stroke="#000" stroke-width="2.2" x="301.297" y="292.024" width="52.378" height="22.16" rx="11.08" transform="rotate(33 327.486 303.104)"/>
+      <path data-cell="63" fill="#fff" stroke="#000" stroke-width="2.2" d="M 0 -20.149 L 20.149 0 L 0 20.149 L -20.149 0 Z" transform="translate(385.261 527.071) rotate(-77)"/>
+      <rect data-cell="64" fill="#000" stroke="#000" stroke-width="0" x="414.898" y="288.541" width="55.354" height="23.419" rx="11.709" transform="rotate(-61 442.575 300.25)"/>
+      <circle data-cell="65" fill="#000" stroke="#000" stroke-width="0" cx="495.613" cy="527.442" r="20.744"/>
+      <path data-cell="66" fill="#000" stroke="#000" stroke-width="0" d="M 0 -20.039 L 20.039 0 L 0 20.039 L -20.039 0 Z" transform="translate(554.093 301.753) rotate(-22)"/>
+      <rect data-cell="67" fill="#000" stroke="#000" stroke-width="0" x="583.455" y="515.166" width="53.726" height="22.73" rx="11.365" transform="rotate(74 610.318 526.531)"/>
+      <circle data-cell="68" fill="#fff" stroke="#000" stroke-width="2.2" cx="666.011" cy="301.362" r="20.553"/>
+      <path data-cell="69" fill="#000" stroke="#000" stroke-width="0" d="M 0 -21.115 L 21.115 0 L 0 21.115 L -21.115 0 Z" transform="translate(722.009 524.479) rotate(-33)"/>
+      <rect data-cell="70" fill="#000" stroke="#000" stroke-width="0" x="246.677" y="347.581" width="56.584" height="23.94" rx="11.97" transform="rotate(-8 274.969 359.551)"/>
+      <circle data-cell="71" fill="#fff" stroke="#000" stroke-width="2.2" cx="329.583" cy="583.582" r="20.266"/>
+    </g>
+  </g>
+  <g id="human-label" fill="#000" text-anchor="middle" font-family="sans-serif">
+    <text x="500" y="1040" font-size="28">Museum object 42</text>
+  </g>
+  </g>
+</svg>

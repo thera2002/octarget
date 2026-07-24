@@ -1,6 +1,6 @@
 # @octarget/svg
 
-Deterministic vector renderer for experimental OCTarget v0.
+Deterministic vector renderer for experimental OCTarget v2.
 
 ```ts
 import { encodeTarget } from "@octarget/core";

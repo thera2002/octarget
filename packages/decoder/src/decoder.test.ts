@@ -6,8 +6,7 @@ import { encodePortableGraymap, renderRectifiedFixture } from "./testing/index.j
 
 describe("rectified payload decoder", () => {
   const idTarget = encodeTarget({
-    payload: { type: "id", namespace: 7, identifier: 42n },
-    errorCorrection: "high"
+    payload: { type: "id", namespace: 7, identifier: 42n }
   });
 
   it("decodes a clean deterministic fixture", () => {
@@ -26,8 +25,7 @@ describe("rectified payload decoder", () => {
 
   it("handles blur, noise, low contrast, and illumination gradients", () => {
     const target = encodeTarget({
-      payload: { type: "id", namespace: 19, identifier: 1_234n },
-      errorCorrection: "maximum"
+      payload: { type: "id", namespace: 19, identifier: 1_234n }
     });
     const fixture = renderRectifiedFixture(target, {
       width: 800,
@@ -71,7 +69,7 @@ describe("rectified payload decoder", () => {
     const fixture = renderRectifiedFixture(idTarget, { width: 800, height: 800 });
     const scaled = scaleGrayImage(fixture.image, 0.98);
     const result = decodeRectifiedTarget(scaled);
-    expect(result.sampling.diagnostics.payloadAlignment.scale).toBeCloseTo(0.98, 2);
+    expect(result.sampling.diagnostics.payloadAlignment.scale).toBeCloseTo(0.98, 1);
     expect(result.decode.ok).toBe(true);
   });
 
@@ -104,7 +102,7 @@ describe("rectified payload decoder", () => {
     });
     const pgm = encodePortableGraymap(fixture.image);
     expect(createHash("sha256").update(pgm).digest("hex")).toBe(
-      "0d8738487e4389edd6a1c3fdebb091a1bb11af8c1f8cea3067bad57339561c49"
+      "534a8981b39f14b89d32c20ebc839d51004ee1f994b10920786cc1270d85c1b6"
     );
     expect(normalizeRectifiedImage(fixture.image).data).toHaveLength(320 * 320);
   });

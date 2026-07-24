@@ -7,17 +7,7 @@ describe("CLI", () => {
     const stdout = vi.fn();
     const stderr = vi.fn();
     const result = await runCli(
-      [
-        "encode",
-        "--profile",
-        "id",
-        "--namespace",
-        "2",
-        "--identifier",
-        "99",
-        "--output",
-        "target.svg"
-      ],
+      ["encode", "--namespace", "2", "--identifier", "99", "--output", "target.svg"],
       { writeFile, stdout, stderr }
     );
     expect(result).toBe(0);
@@ -33,8 +23,6 @@ describe("CLI", () => {
     const result = await runCli(
       [
         "encode",
-        "--profile",
-        "id",
         "--namespace",
         "7",
         "--identifier",
@@ -49,5 +37,13 @@ describe("CLI", () => {
     expect(result).toBe(0);
     expect(writeFile.mock.calls[0]?.[1]).toContain('width="210mm" height="297mm"');
     expect(stderr).not.toHaveBeenCalled();
+  });
+
+  it("rejects removed v1 options", async () => {
+    const result = await runCli(
+      ["encode", "--profile", "id", "--namespace", "7", "--identifier", "42", "--output", "x.svg"],
+      { writeFile: vi.fn(), stdout: vi.fn(), stderr: vi.fn() }
+    );
+    expect(result).toBe(1);
   });
 });

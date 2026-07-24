@@ -10,16 +10,14 @@ const definitions = [
   {
     name: "id-namespace-7-identifier-42-clean",
     target: encodeTarget({
-      payload: { type: "id", namespace: 7, identifier: 42n },
-      errorCorrection: "high"
+      payload: { type: "id", namespace: 7, identifier: 42n }
     }),
     options: { width: 480, height: 480, seed: 1 }
   },
   {
     name: "id-namespace-19-identifier-1234-degraded",
     target: encodeTarget({
-      payload: { type: "id", namespace: 19, identifier: 1234n },
-      errorCorrection: "maximum"
+      payload: { type: "id", namespace: 19, identifier: 1234n }
     }),
     options: {
       width: 800,
@@ -44,20 +42,16 @@ for (const definition of definitions) {
   manifest.push({
     filename,
     sha256: createHash("sha256").update(bytes).digest("hex"),
-    payload:
-      definition.target.payload.type === "id"
-        ? {
-            ...definition.target.payload,
-            identifier: definition.target.payload.identifier.toString()
-          }
-        : definition.target.payload,
-    errorCorrection: definition.target.errorCorrection,
+    payload: {
+      ...definition.target.payload,
+      identifier: definition.target.payload.identifier.toString()
+    },
     symbols: definition.target.symbols.length,
     fixture: fixture.metadata
   });
 }
 await writeFile(
   new URL("../fixtures/manifest.json", import.meta.url),
-  `${JSON.stringify({ format: "octarget-rectified-fixtures-v1", fixtures: manifest }, null, 2)}\n`,
+  `${JSON.stringify({ format: "octarget-rectified-fixtures-v2", fixtures: manifest }, null, 2)}\n`,
   "utf8"
 );

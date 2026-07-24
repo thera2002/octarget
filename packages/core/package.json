@@ -1,7 +1,7 @@
 {
   "name": "@octarget/core",
   "version": "0.1.0-experimental.0",
-  "description": "Portable OCTarget v0 format, payload and error-correction primitives",
+  "description": "Portable OCTarget v2 long-range ID format primitives",
   "type": "module",
   "sideEffects": false,
   "exports": {

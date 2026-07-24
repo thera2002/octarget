@@ -1,6 +1,7 @@
 import {
   LANDMARKS,
   createPayloadCellLayout,
+  MAX_PAYLOAD_SYMBOLS,
   type LandmarkDefinition,
   type LandmarkShape
 } from "@octarget/core";
@@ -25,8 +26,7 @@ const DEFAULT_MINIMUM_COMPONENT_AREA = 18;
 const DEFAULT_MINIMUM_CONFIDENCE = 0.42;
 const MAX_GEOMETRY_COMPONENTS = 10;
 const MINIMUM_LANDMARK_EVIDENCE = 0.68;
-const MINIMUM_TARGET_WIDTH_FOR_PAYLOAD_VERIFICATION = 300;
-const PAYLOAD_VERIFICATION_CELLS = 128;
+const MINIMUM_TARGET_WIDTH_FOR_PAYLOAD_VERIFICATION = 160;
 
 interface Component {
   readonly point: Point2D;
@@ -513,7 +513,7 @@ function payloadLatticeEvidence(
   analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
   threshold: number
 ): number {
-  const cells = createPayloadCellLayout(PAYLOAD_VERIFICATION_CELLS);
+  const cells = createPayloadCellLayout(MAX_PAYLOAD_SYMBOLS);
   let cellsWithInk = 0;
   for (const cell of cells) {
     let darkest = 255;

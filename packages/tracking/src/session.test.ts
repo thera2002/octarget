@@ -19,8 +19,7 @@ describe("scan session", () => {
 
   it("fuses evidence and emits one CRC-validated identified event", () => {
     const target = encodeTarget({
-      payload: { type: "id", namespace: 7, identifier: 42n },
-      errorCorrection: "high"
+      payload: { type: "id", namespace: 7, identifier: 42n }
     });
     const session = createScanSession({ minimumEvidenceFrames: 3 });
     const observation = {
@@ -35,6 +34,24 @@ describe("scan session", () => {
     expect(identified.phase).toBe("identified");
     expect(identified.event).toMatchObject({ type: "identified", evidenceFrames: 3 });
     expect(session.observe(observation).event).toBeUndefined();
+  });
+
+  it("identifies from one CRC-validated high-quality frame", () => {
+    const target = encodeTarget({
+      payload: { type: "id", namespace: 7, identifier: 42n }
+    });
+    const session = createScanSession();
+
+    const update = session.observe({
+      detectionConfidence: 0.95,
+      targetWidthPixels: 800,
+      samples: samplesFor(target.symbols),
+      meanSampleConfidence: 0.96,
+      outlineContrast: 0.7
+    });
+
+    expect(update.phase).toBe("identified");
+    expect(update.event).toMatchObject({ type: "identified", evidenceFrames: 1 });
   });
 });
 

@@ -6,7 +6,7 @@ The platform-neutral pipeline is:
 ImageFrame → pyramid → detector adapter → six keypoints
 → classical landmark refinement → robust homography
 → canonical grayscale image → soft cell samples
-→ multi-frame fusion → Reed–Solomon → CRC-32C → typed payload
+→ quality-gated single-frame decode or multi-frame fusion → Reed–Solomon → CRC-16 → typed payload
 ```
 
 At least four high-confidence semantic landmarks initialize a homography.
@@ -16,10 +16,13 @@ produce reprojection, occlusion, and deformation diagnostics.
 `@octarget/detector` provides the deterministic front of this pipeline:
 grayscale conversion, Otsu thresholding, connected components, coarse shape
 scoring, and complete six-landmark geometric verification. `@octarget/tracking`
-accepts the corresponding soft samples after rectification and fuses their
-probabilities across several frames before calling the canonical decoder. It
-emits a rate-limited approach event for undersampling or non-confirmation, and
-an identified event only after ECC and CRC validation.
+accepts the corresponding soft samples after rectification. A frame with high
+constellation confidence, high mean cell confidence, sufficient outline
+contrast, and a valid canonical decode is accepted immediately. Other usable
+observations have their probabilities fused across up to three frames before
+calling the canonical decoder. It emits a rate-limited approach event for
+undersampling or non-confirmation, and an identified event only after ECC and
+CRC validation.
 
 Geometry alone is not an acceptance criterion: a candidate must also match the
 six expected landmark silhouettes in its projectively normalized coordinate

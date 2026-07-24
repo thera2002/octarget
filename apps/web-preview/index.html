@@ -3,42 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>OCTarget v0 preview</title>
+    <title>OCTarget v2 preview</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <main>
       <header>
-        <p class="eyebrow">EXPERIMENTAL FORMAT 0</p>
+        <p class="eyebrow">EXPERIMENTAL FORMAT 2 · LONG-RANGE ID</p>
         <h1>OCTarget generator</h1>
         <p>Generate a passive monochrome constellation target locally in your browser.</p>
       </header>
       <section class="workspace" aria-label="Target generator">
         <form id="generator">
-          <label>
-            Profile
-            <select id="profile">
-              <option value="id">Short ID</option>
-              <option value="compact-url">Compact URL token</option>
-            </select>
-          </label>
-          <div id="namespace-field">
-            <label
-              >Namespace <input id="namespace" type="number" min="0" max="65535" value="1"
-            /></label>
-          </div>
-          <div id="resolver-field" hidden>
-            <label>Resolver <input id="resolver" maxlength="12" value="museum" /></label>
-          </div>
-          <label>Identifier <input id="identifier" value="1234" required /></label>
-          <label>
-            Error correction
-            <select id="ecc">
-              <option value="medium">Medium</option>
-              <option value="high" selected>High</option>
-              <option value="maximum">Maximum</option>
-            </select>
-          </label>
+          <label
+            >Namespace <input id="namespace" type="number" min="0" max="255" value="1"
+          /></label>
+          <label
+            >Identifier
+            <input id="identifier" type="number" min="0" max="65535" value="1234" required
+          /></label>
           <label
             >Print width (mm) <input id="width" type="number" min="20" max="5000" value="180"
           /></label>

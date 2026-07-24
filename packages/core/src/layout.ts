@@ -24,12 +24,12 @@ export interface PayloadCellDefinition {
 }
 
 export const CANONICAL_SIZE = 1000;
-/** Maximum symbols in the v1 reference lattice. */
-const REFERENCE_COLUMNS = 20;
-const REFERENCE_ROWS = 18;
-const REFERENCE_ORIGIN = 220;
-const REFERENCE_PITCH = 27;
-export const MAX_PAYLOAD_SYMBOLS = REFERENCE_COLUMNS * REFERENCE_ROWS;
+/** Fixed 72-bit long-range v2 reference. */
+export const MAX_PAYLOAD_SYMBOLS = 72;
+const REFERENCE_COLUMNS = 9;
+const REFERENCE_ORIGIN_X = 248;
+const REFERENCE_ORIGIN_Y = 276;
+const REFERENCE_PITCH = 56;
 
 export const LANDMARKS: readonly LandmarkDefinition[] = Object.freeze([
   {
@@ -82,32 +82,26 @@ export const LANDMARKS: readonly LandmarkDefinition[] = Object.freeze([
   }
 ]);
 
-/**
- * Returns the v1 reference lattice. The staggered, mixed-primitive lattice has
- * a guaranteed 27-unit pitch. Each 4 × 2 cell tile carries one Reed–Solomon
- * byte, limiting the number of damaged RS symbols under local blur or occlusion.
- *
- * @throws {RangeError} When `count` exceeds the experimental v1 capacity.
- */
-export function createPayloadCellLayout(count: number): readonly PayloadCellDefinition[] {
-  if (!Number.isInteger(count) || count < 1 || count > MAX_PAYLOAD_SYMBOLS) {
-    throw new RangeError(`Reference symbol count must be between 1 and ${MAX_PAYLOAD_SYMBOLS}`);
+/** Returns the fixed, interleaved v2 long-range reference-cell layout. */
+export function createPayloadCellLayout(
+  count: number = MAX_PAYLOAD_SYMBOLS
+): readonly PayloadCellDefinition[] {
+  if (count !== MAX_PAYLOAD_SYMBOLS) {
+    throw new RangeError(`OCTarget v2 requires exactly ${MAX_PAYLOAD_SYMBOLS} reference symbols`);
   }
-  return Array.from({ length: count }, (_, index) => {
-    const byteIndex = Math.floor(index / 8);
-    const bitIndex = index % 8;
-    const tileColumn = byteIndex % 5;
-    const tileRow = Math.floor(byteIndex / 5);
-    const column = tileColumn * 4 + (bitIndex % 4);
-    const row = tileRow * 2 + Math.floor(bitIndex / 4);
-    const x = REFERENCE_ORIGIN + (column + 0.5) * REFERENCE_PITCH;
-    const y = REFERENCE_ORIGIN + (row + 0.5) * REFERENCE_PITCH;
+  return Array.from({ length: MAX_PAYLOAD_SYMBOLS }, (_, index) => {
+    const physical = (index * 37 + 11) % MAX_PAYLOAD_SYMBOLS;
+    const column = physical % REFERENCE_COLUMNS;
+    const row = Math.floor(physical / REFERENCE_COLUMNS);
     return {
       index,
-      center: { x, y },
-      size: 9.6 + hash(index + 1, 71) * 0.8,
-      primitive: primitiveFor(index + 1),
-      rotation: Math.round(hash(index + 1, 97) * 180)
+      center: {
+        x: REFERENCE_ORIGIN_X + (column + 0.5) * REFERENCE_PITCH + jitter(index, 17),
+        y: REFERENCE_ORIGIN_Y + (row + 0.5) * REFERENCE_PITCH + jitter(index, 53)
+      },
+      size: 21 + hash(index, 71) * 2,
+      primitive: primitiveFor(index),
+      rotation: Math.round(hash(index, 97) * 180)
     };
   });
 }
@@ -115,6 +109,10 @@ export function createPayloadCellLayout(count: number): readonly PayloadCellDefi
 function primitiveFor(index: number): PayloadCellDefinition["primitive"] {
   const choice = (index * 7 + Math.floor(index / 9)) % 3;
   return choice === 0 ? "circle" : choice === 1 ? "diamond" : "capsule";
+}
+
+function jitter(index: number, salt: number): number {
+  return (hash(index, salt) - 0.5) * 5;
 }
 
 function hash(value: number, salt: number): number {

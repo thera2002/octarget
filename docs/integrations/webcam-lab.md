@@ -23,9 +23,10 @@ webcam. EXIF orientation is applied by the browser image decoder.
    the complete six-landmark constellation.
 3. When the app says that the target was found, approach while keeping all six
    landmarks visible. The scan session needs a projected target width of at
-   least 500 px before it admits payload evidence.
-4. Hold the frame steady while the app confirms the identity from three frames.
-   Only an ECC- and CRC-validated payload is announced as identified.
+   least 110 px before it admits v2 payload evidence.
+4. A sharp, high-confidence frame with sufficient payload contrast is accepted
+   immediately after ECC and CRC validation. Otherwise hold the frame steady
+   while the app fuses up to three usable frames before announcing identity.
 5. Freeze a reasonably sharp frame and choose **Detect and decode frame** when
    you need a diagnostic still-image report instead.
 6. If automatic detection fails, select all six landmarks in canonical order: circle, capsule, rounded
@@ -39,13 +40,13 @@ webcam. EXIF orientation is applied by the browser image decoder.
 The decoder applies a small bounded residual alignment based on the cell
 outlines and reports that offset and its outline contrast. This corrects minor
 manual localization error, but cannot recover cells that are optically blurred.
-Keep the measured target width above the app's 700 px recommendation whenever
+Keep the measured target width above the app's 180 px recommendation whenever
 possible. The report includes frame dimensions, automatic or manual observations,
 landmark-polygon area, processing time, payload result, ECC/erasure diagnostics,
 and sampling confidence. The classical detector is an experimental baseline;
-it requires all six landmarks. The scan session fuses payload evidence, but it
-does not yet re-identify targets after a target switch or provide directional
-guidance.
+it requires all six landmarks. The scan session can accept one high-quality
+payload observation or fuse up to three observations, but it does not yet
+re-identify targets after a target switch or provide directional guidance.
 
 A valid constellation with an undecodable reference is reported as `approach`,
 not as an unidentified success or a generic failure. Applications may announce

@@ -25,7 +25,8 @@ images. Select the centers in this order:
 
 Use **Scan OCTarget** for a complete local camera session. It starts the camera
 when needed, detects the constellation, asks the user to approach when the
-payload is undersampled, then fuses three usable frames before announcing a
-CRC-validated identity. The detector is a deterministic baseline, not a
+payload is undersampled, then announces a CRC-validated identity immediately
+from one high-quality frame or fuses up to three usable frames otherwise. The
+detector is a deterministic baseline, not a
 safety-critical navigation system. No frames are uploaded, and PNG/JSON
 downloads require explicit action.

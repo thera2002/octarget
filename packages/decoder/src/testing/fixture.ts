@@ -32,7 +32,7 @@ export interface RectifiedFixture {
   readonly image: GrayImage;
   readonly symbols: Uint8Array;
   readonly metadata: {
-    readonly generator: "octarget-rectified-fixture-v1";
+    readonly generator: "octarget-rectified-fixture-v2";
     readonly width: number;
     readonly height: number;
     readonly seed: number;
@@ -74,7 +74,7 @@ export function renderRectifiedFixture(
     image: output,
     symbols: target.symbols.slice(),
     metadata: {
-      generator: "octarget-rectified-fixture-v1",
+      generator: "octarget-rectified-fixture-v2",
       width,
       height,
       seed: options.seed ?? 1,

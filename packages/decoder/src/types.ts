@@ -31,7 +31,7 @@ export interface NormalizationOptions {
 }
 
 export interface SamplingOptions extends NormalizationOptions {
-  /** Number of canonical cells to sample. Default: v0 maximum capacity. */
+  /** Number of canonical cells to sample. Default: fixed v2 capacity. */
   readonly symbolCount?: number;
   /** Disable illumination normalization for already normalized input. */
   readonly normalize?: boolean;

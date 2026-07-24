@@ -1,10 +1,13 @@
 import { decodeTargetProbabilities, type DecodeResult, type SampledSymbol } from "@octarget/core";
 import type { ScanObservation, ScanSession, ScanSessionOptions, ScanUpdate } from "./types.js";
 
-const DEFAULT_MINIMUM_TARGET_WIDTH_PIXELS = 500;
+const DEFAULT_MINIMUM_TARGET_WIDTH_PIXELS = 110;
 const DEFAULT_MINIMUM_EVIDENCE_FRAMES = 3;
 const DEFAULT_MAXIMUM_MISSED_FRAMES = 5;
 const DEFAULT_MINIMUM_DETECTION_CONFIDENCE = 0.42;
+const DEFAULT_IMMEDIATE_DETECTION_CONFIDENCE = 0.8;
+const DEFAULT_IMMEDIATE_MEAN_SAMPLE_CONFIDENCE = 0.9;
+const DEFAULT_IMMEDIATE_OUTLINE_CONTRAST = 0.35;
 const PROBABILITY_FLOOR = 1e-5;
 
 /** Creates a stateful multi-frame evidence accumulator for one scan session. */
@@ -35,6 +38,22 @@ export function createScanSession(options: ScanSessionOptions = {}): ScanSession
               reason: "undersampled" as const
             };
         state.approachNotified = true;
+        return update(state, event);
+      }
+
+      const immediateDecode = decodeImmediately(observation, normalized);
+      if (immediateDecode?.ok) {
+        state.evidenceFrames = 1;
+        state.decode = immediateDecode;
+        state.phase = "identified";
+        const event = state.identifiedNotified
+          ? undefined
+          : {
+              type: "identified" as const,
+              payload: immediateDecode.payload,
+              evidenceFrames: state.evidenceFrames
+            };
+        state.identifiedNotified = true;
         return update(state, event);
       }
 
@@ -112,6 +131,12 @@ function normalizeOptions(options: ScanSessionOptions): Required<ScanSessionOpti
   const maximumMissedFrames = options.maximumMissedFrames ?? DEFAULT_MAXIMUM_MISSED_FRAMES;
   const minimumDetectionConfidence =
     options.minimumDetectionConfidence ?? DEFAULT_MINIMUM_DETECTION_CONFIDENCE;
+  const immediateDetectionConfidence =
+    options.immediateDetectionConfidence ?? DEFAULT_IMMEDIATE_DETECTION_CONFIDENCE;
+  const immediateMeanSampleConfidence =
+    options.immediateMeanSampleConfidence ?? DEFAULT_IMMEDIATE_MEAN_SAMPLE_CONFIDENCE;
+  const immediateOutlineContrast =
+    options.immediateOutlineContrast ?? DEFAULT_IMMEDIATE_OUTLINE_CONTRAST;
   if (!Number.isFinite(minimumTargetWidthPixels) || minimumTargetWidthPixels < 1) {
     throw new RangeError("minimumTargetWidthPixels must be greater than zero");
   }
@@ -128,12 +153,26 @@ function normalizeOptions(options: ScanSessionOptions): Required<ScanSessionOpti
   ) {
     throw new RangeError("minimumDetectionConfidence must be between zero and one");
   }
+  validateUnitInterval(immediateDetectionConfidence, "immediateDetectionConfidence");
+  validateUnitInterval(immediateMeanSampleConfidence, "immediateMeanSampleConfidence");
+  if (!Number.isFinite(immediateOutlineContrast) || immediateOutlineContrast < 0) {
+    throw new RangeError("immediateOutlineContrast must be greater than or equal to zero");
+  }
   return {
     minimumTargetWidthPixels,
     minimumEvidenceFrames,
     maximumMissedFrames,
-    minimumDetectionConfidence
+    minimumDetectionConfidence,
+    immediateDetectionConfidence,
+    immediateMeanSampleConfidence,
+    immediateOutlineContrast
   };
+}
+
+function validateUnitInterval(value: number, name: string): void {
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
+    throw new RangeError(`${name} must be between zero and one`);
+  }
 }
 
 function isDetected(
@@ -145,6 +184,24 @@ function isDetected(
     observation.targetWidthPixels > 0 &&
     (observation.detectionConfidence ?? 1) >= minimumConfidence
   );
+}
+
+function decodeImmediately(
+  observation: ScanObservation,
+  options: Required<ScanSessionOptions>
+): DecodeResult | undefined {
+  if (
+    observation.samples === undefined ||
+    observation.detectionConfidence === undefined ||
+    observation.meanSampleConfidence === undefined ||
+    observation.outlineContrast === undefined ||
+    observation.detectionConfidence < options.immediateDetectionConfidence ||
+    observation.meanSampleConfidence < options.immediateMeanSampleConfidence ||
+    observation.outlineContrast < options.immediateOutlineContrast
+  ) {
+    return undefined;
+  }
+  return decodeTargetProbabilities(observation.samples);
 }
 
 function accumulate(state: SessionState, samples: readonly SampledSymbol[]): void {

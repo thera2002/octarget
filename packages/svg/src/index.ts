@@ -53,11 +53,11 @@ export function renderTargetSvg(
       ? `<svg xmlns="http://www.w3.org/2000/svg" width="${number(widthMm)}mm" height="${number(heightMm)}mm" viewBox="${number(-quietZone)} ${number(-quietZone)} ${number(extent)} ${number(viewBoxHeight)}" role="img" aria-labelledby="title desc">`
       : `<svg xmlns="http://www.w3.org/2000/svg" width="${number(page.widthMm)}mm" height="${number(page.heightMm)}mm" viewBox="0 0 ${number(page.widthMm)} ${number(page.heightMm)}" role="img" aria-labelledby="title desc">`,
     `  <title id="title">${escapeXml(options.label ?? "OCTarget")}</title>`,
-    `  <desc id="desc">Experimental OCTarget format version ${encoded.formatVersion}, ${escapeXml(encoded.profile)} profile</desc>`
+    `  <desc id="desc">Experimental OCTarget format version ${encoded.formatVersion}, long-range ID profile</desc>`
   ];
   if (options.includeMetadata === true) {
     lines.push(
-      `  <metadata>{"family":"OCTarget","formatVersion":${encoded.formatVersion},"status":"experimental","profile":"${encoded.profile}","ecc":"${encoded.errorCorrection}"}</metadata>`
+      `  <metadata>{"family":"OCTarget","formatVersion":${encoded.formatVersion},"status":"experimental","profile":"id","eccBytes":${encoded.parityByteLength}}</metadata>`
     );
   }
   if (page !== undefined) {
@@ -171,9 +171,7 @@ function renderPrintMarks(ink: string, paper: string): string[] {
 }
 
 function defaultLabel(encoded: EncodedTarget): string {
-  return encoded.profile === "id"
-    ? `OCTarget ID ${encoded.payload.type === "id" ? encoded.payload.identifier.toString() : ""}`
-    : "OCTarget compact URL";
+  return `OCTarget ID ${encoded.payload.identifier.toString()}`;
 }
 
 function validateOptions(

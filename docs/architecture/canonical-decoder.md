@@ -15,10 +15,9 @@ rectified buffer
 → robust percentile normalization
 → canonical center/background sampling
 → binary probabilities and confidence
-→ spatial deinterleaving
 → low-confidence byte erasures
 → Reed–Solomon correction
-→ CRC-32C and typed payload validation
+→ CRC-16 and typed payload validation
 ```
 
 Local normalization subtracts a deterministic box mean and then stretches
@@ -29,4 +28,4 @@ future multi-frame fusion can combine observations before ECC.
 The initial calibration is tested against deterministic blur, noise, contrast,
 illumination gradients, and localized occlusion. It is not a measured camera
 calibration. Thresholds remain explicit options and must be benchmarked on
-printed targets before the v0 geometry or probability model is stabilized.
+printed targets before the v2 geometry or probability model is stabilized.

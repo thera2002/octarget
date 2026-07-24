@@ -7,12 +7,12 @@ import type { GrayImage } from "./types.js";
 const FIXTURES = [
   {
     filename: "id-namespace-7-identifier-42-clean.pgm",
-    sha256: "9b4b9e3b7cac426b43c1f95fceca463cb88725dc673df53ede7b12fc19f71a69",
+    sha256: "9baf1af01f22568e800b7e82427970190e700fabbe19328724e633c83c91a448",
     payload: { type: "id" as const, namespace: 7, identifier: 42n }
   },
   {
     filename: "id-namespace-19-identifier-1234-degraded.pgm",
-    sha256: "550527c397b5632596e6f6dcf53b503ca5982818d372c12b89a70331ea5a9a4c",
+    sha256: "9a3425a5c1e9db5486a7542828a23ebf0d7cb22a1924e51cdd22f18d1c36dbf8",
     payload: { type: "id" as const, namespace: 19, identifier: 1234n }
   }
 ] as const;

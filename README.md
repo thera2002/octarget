@@ -4,17 +4,17 @@ OCTarget (Open Constellation Target) is a research-oriented, passive printed
 visual target for long-range discovery and accessible camera guidance. It uses
 six large, asymmetric landmarks around a separate error-corrected payload field.
 
-> **Format version 1 is experimental.** The visual geometry has not completed
+> **Format version 2 is experimental.** The visual geometry has not completed
 > comparative camera benchmarking and must not be used as a stable archival
 > format or safety-critical navigation aid.
 
-The repository currently implements the foundation, v1 target generation,
+The repository currently implements the foundation, v2 target generation,
 canonical raster decoding, projective rectification, and an initial classical
 constellation detector:
 
 - strict TypeScript packages with ESM output;
-- portable ID and compact-URL payload encoding/decoding;
-- CRC-32C, Reed–Solomon over GF(256), and deterministic spatial interleaving;
+- compact long-range museum-ID encoding/decoding;
+- CRC-16, Reed–Solomon over GF(256), and deterministic spatial interleaving;
 - a canonical six-landmark layout and irregular binary payload cells;
 - deterministic, print-sized SVG output;
 - local illumination normalization and probabilistic payload-cell sampling;
@@ -52,11 +52,10 @@ workers, React Native, Expo JavaScript runtimes, and future native bindings.
 ## Development
 
 ```bash
-pnpm install
-pnpm check
-pnpm build
-pnpm --filter @octarget/web-preview dev
-pnpm --filter @octarget/webcam-lab dev
+npm run check
+npm run build
+npm run web-preview
+npm run webcam-lab
 ```
 
 See [docs/getting-started.md](docs/getting-started.md) for a fuller manual,
@@ -69,8 +68,7 @@ import { encodeTarget, decodeTargetSymbols } from "@octarget/core";
 import { renderTargetSvg } from "@octarget/svg";
 
 const encoded = encodeTarget({
-  payload: { type: "id", namespace: 7, identifier: 42n },
-  errorCorrection: "high"
+  payload: { type: "id", namespace: 7, identifier: 42n }
 });
 
 const svg = renderTargetSvg(encoded, {
@@ -96,46 +94,26 @@ const result = decodeRectifiedTarget({
 });
 ```
 
-Compact URLs carry a resolver name and token, not an arbitrary URL:
-
-```ts
-const encoded = encodeTarget({
-  payload: {
-    type: "compact-url",
-    resolver: "museum",
-    identifier: "object-1234"
-  },
-  errorCorrection: "high"
-});
-```
+V2 stores a 8-bit namespace and a 16-bit museum identifier. Applications map
+this compact reference to their own catalogue or resolver.
 
 ## CLI
 
 ```bash
 octarget encode \
-  --profile id \
   --namespace 7 \
   --identifier 42 \
   --width-mm 180 \
-  --ecc high \
   --output object-42.svg
 
 octarget encode \
-  --profile compact-url \
-  --resolver museum \
-  --identifier object-1234 \
-  --width-mm 180 \
-  --output object-1234.svg
-
-octarget encode \
-  --profile id \
   --namespace 7 \
   --identifier 42 \
   --page a4 \
   --output object-42-a4.svg
 ```
 
-The CLI refuses to overwrite existing files. See the [format specification](docs/format-specification/v1.md)
+The CLI refuses to overwrite existing files. See the [format specification](docs/format-specification/v2.md)
 and [system architecture](docs/architecture/system-overview.md).
 
 ## Licensing
