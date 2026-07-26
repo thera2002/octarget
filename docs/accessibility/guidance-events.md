@@ -1,8 +1,14 @@
 # Guidance events
 
-`@octarget/tracking` emits structured, rate-limited state rather than speech,
-vibration, or navigation side effects. Applications map this state to the
-feedback appropriate for their users and platform.
+`@octarget/tracking` emits structured state rather than speech, vibration, or
+navigation side effects. Applications map this state to the feedback appropriate
+for their users and platform.
+
+Guidance and identification are separate loops. `GuidanceSession` tracks target
+position and emits immediate `target-acquired` / `target-lost` events, plus a
+left/center/right direction on every valid detection. `ScanSession` receives
+only payload samples from one guidance track and continues to require ECC/CRC
+validation before it identifies a target.
 
 The current event vocabulary is deliberately small:
 
@@ -14,9 +20,9 @@ The current event vocabulary is deliberately small:
   has been fused and the resulting payload passes both error correction and
   CRC validation.
 
-Updates also expose the phases `searching`, `confirming`, `identified`, and
-`lost`. A user interface should avoid repeating feedback on every video frame:
-announce acquisition, then ask the user to approach or hold steady, and make a
-distinct success announcement only for `identified`. Directional correction,
-distance estimation in physical units, and navigation instructions remain
-future work and must not be inferred from this API.
+Updates also expose the phases `searching`, `guiding`, `confirming`,
+`identified`, and `lost`. A user interface should rate-limit repeated spoken or
+haptic feedback, announce acquisition promptly, and reserve identity content
+for `identified`. Directional correction is camera-relative; distance in
+physical units and navigation instructions remain future work and must not be
+inferred from this API.

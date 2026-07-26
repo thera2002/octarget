@@ -2,7 +2,15 @@ import { LANDMARKS, type TargetPayload } from "@octarget/core";
 import { decodeRectifiedTarget, type RectifiedDecodeResult } from "@octarget/decoder";
 import { detectClassicalTargets, type LandmarkObservation } from "@octarget/detector";
 import { polygonArea, projectPoint, type Homography, type Point2D } from "@octarget/geometry";
-import { createScanSession, type ScanSession, type ScanUpdate } from "@octarget/tracking";
+import {
+  createGuidanceSession,
+  createScanSession,
+  type GuidanceObservation,
+  type GuidanceSession,
+  type GuidanceUpdate,
+  type ScanSession,
+  type ScanUpdate
+} from "@octarget/tracking";
 import { rectifyFromCorrespondences, selectRectificationSize } from "@octarget/vision";
 
 const video = element<HTMLVideoElement>("video");
@@ -40,6 +48,10 @@ let scanInProgress = false;
 const liveAnalysisCanvas = document.createElement("canvas");
 const liveDecodeCanvas = document.createElement("canvas");
 let scanSession: ScanSession | undefined;
+let guidanceSession: GuidanceSession | undefined;
+let activeGuidanceTrackId: number | undefined;
+let identificationInProgress = false;
+let nextIdentificationAt = 0;
 let fullScanActive = false;
 let queuedPhotoFiles: readonly File[] = [];
 let batchPhotoResults: readonly BatchPhotoResult[] = [];
@@ -48,6 +60,8 @@ const selectedLandmarks = landmarkIndices.map((index) => requiredAt(LANDMARKS, i
 const canonicalLandmarks = selectedLandmarks.map(({ center }) => center);
 const MINIMUM_RECOMMENDED_TARGET_PIXELS = 180;
 const MAXIMUM_IMAGE_DIMENSION = 4096;
+const LIVE_GUIDANCE_INTERVAL_MS = 100;
+const IDENTIFICATION_INTERVAL_MS = 250;
 
 type CaptureSource =
   | { readonly kind: "camera"; readonly label: string }
@@ -79,6 +93,9 @@ interface BatchPhotoResult {
     readonly found: boolean;
     readonly confidence?: number;
     readonly landmarksFound: number;
+    readonly analysisScope?: "full-frame" | "candidate-region";
+    readonly analysisScale?: number;
+    readonly refinementRegionsTried?: number;
   };
   readonly rectificationSize?: number;
   readonly estimatedTargetPixels?: { readonly width: number; readonly height: number };
@@ -151,6 +168,9 @@ async function toggleFullScan(): Promise<void> {
     return;
   }
   scanSession = createScanSession();
+  guidanceSession = createGuidanceSession();
+  activeGuidanceTrackId = undefined;
+  nextIdentificationAt = 0;
   fullScanActive = true;
   liveLandmarks = [];
   drawOverlay();
@@ -169,6 +189,9 @@ async function toggleFullScan(): Promise<void> {
 
 function stopFullScan(message?: string): void {
   fullScanActive = false;
+  identificationInProgress = false;
+  activeGuidanceTrackId = undefined;
+  nextIdentificationAt = 0;
   scanTargetButton.textContent = "Scan OCTarget";
   if (message !== undefined) {
     status.textContent = message;
@@ -353,7 +376,9 @@ function startLiveScan(): void {
         scanInProgress = false;
       }
     }
-    if (shouldContinueLiveScan()) liveScanTimer = window.setTimeout(scan, 350);
+    if (shouldContinueLiveScan()) {
+      liveScanTimer = window.setTimeout(scan, LIVE_GUIDANCE_INTERVAL_MS);
+    }
   };
   scan();
 }
@@ -392,6 +417,8 @@ function scanLiveFrame(): void {
       drawOverlay();
     }
     if (fullScanActive && scanSession !== undefined) {
+      const guidance = guidanceSession?.observe(undefined);
+      if (guidance?.phase === "lost") applyGuidanceUpdate(guidance);
       const update = scanSession.observe({});
       if (update.phase === "lost") {
         status.textContent = "Target lost. Continue scanning.";
@@ -406,23 +433,61 @@ function scanLiveFrame(): void {
     scale: landmark.scale / scale
   }));
   drawOverlay();
-  if (fullScanActive && scanSession !== undefined) {
-    processFullScanFrame(detection.confidence);
+  if (fullScanActive && scanSession !== undefined && guidanceSession !== undefined) {
+    const guidance = guidanceSession.observe(
+      guidanceObservation(liveLandmarks, video.videoWidth, video.videoHeight, detection.confidence)
+    );
+    if (guidance.event?.type === "target-acquired") scanSession = createScanSession();
+    activeGuidanceTrackId = guidance.trackId;
+    applyGuidanceUpdate(guidance);
+    scheduleIdentification(
+      detection.confidence,
+      guidance.trackId,
+      liveLandmarks.map(({ point }) => point)
+    );
     return;
   }
   status.textContent = `Target constellation found (${Math.round(detection.confidence * 100)}% confidence). Move closer while keeping all six landmarks visible.`;
   setScanBadge("Candidate", "approach");
 }
 
-function processFullScanFrame(detectionConfidence: number): void {
-  if (scanSession === undefined || video.videoWidth === 0 || video.videoHeight === 0) return;
+function scheduleIdentification(
+  detectionConfidence: number,
+  trackId: number,
+  sourcePoints: readonly Point2D[]
+): void {
+  const now = performance.now();
+  if (identificationInProgress || now < nextIdentificationAt) return;
+  identificationInProgress = true;
+  nextIdentificationAt = now + IDENTIFICATION_INTERVAL_MS;
+  window.setTimeout(() => {
+    try {
+      processFullScanFrame(detectionConfidence, trackId, sourcePoints);
+    } finally {
+      identificationInProgress = false;
+    }
+  }, 0);
+}
+
+function processFullScanFrame(
+  detectionConfidence: number,
+  trackId: number,
+  sourcePoints: readonly Point2D[]
+): void {
+  if (
+    scanSession === undefined ||
+    trackId !== activeGuidanceTrackId ||
+    video.videoWidth === 0 ||
+    video.videoHeight === 0
+  ) {
+    return;
+  }
   liveDecodeCanvas.width = video.videoWidth;
   liveDecodeCanvas.height = video.videoHeight;
   const context = liveDecodeCanvas.getContext("2d", { willReadFrequently: true });
   if (context === null) return;
   context.drawImage(video, 0, 0);
   const pixels = context.getImageData(0, 0, liveDecodeCanvas.width, liveDecodeCanvas.height);
-  const sourcePoints = liveLandmarks.map(({ point }) => point);
   try {
     const rectificationSize = selectRectificationSize("adaptive", sourcePoints, canonicalLandmarks);
     const rectified = rectifyFromCorrespondences(
@@ -458,6 +523,39 @@ function processFullScanFrame(detectionConfidence: number): void {
     status.textContent = error instanceof Error ? error.message : String(error);
     setScanBadge("Scan error", "error");
   }
+}
+
+function guidanceObservation(
+  landmarks: readonly LandmarkObservation[],
+  frameWidth: number,
+  frameHeight: number,
+  detectionConfidence: number
+): GuidanceObservation {
+  const coordinates = landmarks.map(({ point }) => point);
+  const minimumX = Math.min(...coordinates.map((point) => point.x));
+  const maximumX = Math.max(...coordinates.map((point) => point.x));
+  const minimumY = Math.min(...coordinates.map((point) => point.y));
+  const maximumY = Math.max(...coordinates.map((point) => point.y));
+  const targetWidthPixels = Math.max(maximumX - minimumX, maximumY - minimumY);
+  return {
+    centerX: (minimumX + maximumX) / 2 / frameWidth,
+    centerY: (minimumY + maximumY) / 2 / frameHeight,
+    targetWidthPixels,
+    targetWidthFraction: targetWidthPixels / frameWidth,
+    detectionConfidence
+  };
+}
+
+function applyGuidanceUpdate(update: GuidanceUpdate): void {
+  if (update.phase === "lost") {
+    status.textContent = "Target lost. Continue scanning.";
+    setScanBadge("Searching", "searching");
+    return;
+  }
+  if (update.phase !== "guiding" || update.direction === undefined) return;
+  const direction = update.direction === "center" ? "centered" : `on the ${update.direction}`;
+  status.textContent = `Target ${direction} (${Math.round(update.targetWidthPixels ?? 0)} px). Identifying in the background…`;
+  setScanBadge("Guiding", "confirming");
 }
 
 function applyScanUpdate(update: ScanUpdate): void {
@@ -836,7 +934,10 @@ async function testPhotoFile(file: File): Promise<BatchPhotoResult> {
         detection: {
           found: true,
           confidence: rounded(detection.confidence),
-          landmarksFound: detection.landmarks.length
+          landmarksFound: detection.landmarks.length,
+          analysisScope: detection.analysisScope,
+          analysisScale: rounded(detection.analysisScale),
+          refinementRegionsTried: detection.refinementRegionsTried
         },
         rectificationSize,
         estimatedTargetPixels: roundTargetSize(

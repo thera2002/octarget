@@ -12,6 +12,7 @@ describe("detectClassicalTargets", () => {
     const detection = detections[0];
     expect(detection?.landmarks.map(({ index }) => index)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(detection?.confidence).toBeGreaterThan(0.2);
+    expect(detection?.analysisScope).toBe("full-frame");
     detection?.landmarks.forEach((observation) => {
       const expected = LANDMARKS[observation.index];
       expect(expected).toBeDefined();

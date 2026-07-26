@@ -264,6 +264,9 @@ async function benchmarkVideoFile(
       stdio: ["ignore", "pipe", "pipe"]
     }
   );
+  const ffmpegClosed = new Promise<number>((resolve) => {
+    ffmpeg.on("close", (exitCode) => resolve(exitCode ?? 0));
+  });
 
   const stderrChunks: Buffer[] = [];
   ffmpeg.stderr.on("data", (chunk: Buffer) => {
@@ -298,9 +301,7 @@ async function benchmarkVideoFile(
     if (stoppedEarly) break;
   }
 
-  const code = await new Promise<number>((resolve) => {
-    ffmpeg.on("close", (exitCode) => resolve(exitCode ?? 0));
-  });
+  const code = await ffmpegClosed;
   if (code !== 0 && !stoppedEarly) {
     const stderr = Buffer.concat(stderrChunks).toString("utf8").trim();
     throw new Error(stderr.length === 0 ? `ffmpeg failed while reading ${filePath}` : stderr);

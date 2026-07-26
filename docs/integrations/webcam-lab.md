@@ -25,6 +25,8 @@ target footprint, rectification size, stage timings, decode/ECC result, and
 sampling diagnostics; it also provides aggregate totals and can be downloaded
 as JSON. Browsers deliberately do not expose an uploaded file's local path, so
 the report records the file name and explicitly marks its path unavailable.
+For a successful detection, `analysisScope` records whether it was verified on
+the full frame or after coarse-to-fine candidate-region refinement.
 
 ## Guided session
 
@@ -55,8 +57,11 @@ possible. The report includes frame dimensions, automatic or manual observations
 landmark-polygon area, processing time, payload result, ECC/erasure diagnostics,
 and sampling confidence. The classical detector is an experimental baseline;
 it requires all six landmarks. The scan session can accept one high-quality
-payload observation or fuse up to three observations, but it does not yet
-re-identify targets after a target switch or provide directional guidance.
+payload observation or fuse up to three observations. During a live scan, a
+separate guidance track reports the target's camera-relative horizontal position
+every detection cycle while payload identification runs at a lower cadence. A
+materially displaced detection starts a new evidence session, preventing samples
+from different targets being fused.
 
 A valid constellation with an undecodable reference is reported as `approach`,
 not as an unidentified success or a generic failure. Applications may announce

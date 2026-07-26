@@ -23,6 +23,10 @@ export interface ClassicalDetection {
   };
   /** Binarization method used to form landmark candidates. */
   readonly binarization: "local-adaptive";
+  /** Whether verification used the full frame or a coarse candidate region. */
+  readonly analysisScope: "full-frame" | "candidate-region";
+  /** Candidate regions inspected before acceptance, or zero for a full-frame result. */
+  readonly refinementRegionsTried: number;
   readonly analysisScale: number;
 }
 

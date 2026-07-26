@@ -30,6 +30,8 @@ const MINIMUM_BULLSEYE_EVIDENCE = 0.7;
 const MINIMUM_TARGET_WIDTH_FOR_PAYLOAD_VERIFICATION = 160;
 const LOCAL_THRESHOLD_WINDOW = 49;
 const LOCAL_THRESHOLD_OFFSET = 18;
+const MAX_REFINEMENT_REGIONS = 2;
+const MINIMUM_REGION_OVERLAP_RATIO = 0.15;
 
 interface Component {
   readonly point: Point2D;
@@ -46,6 +48,18 @@ interface Hypothesis {
   readonly landmark: LandmarkDefinition;
   readonly component: Component;
   readonly anchorConfidence: number;
+}
+
+interface SourceRegion {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface DetectionPass {
+  readonly detection: ClassicalDetection | undefined;
+  readonly regions: readonly SourceRegion[];
 }
 
 /** Creates a reusable deterministic detector with immutable options. */
@@ -74,9 +88,21 @@ export function detectClassicalTargets(
     normalized,
     options.maximumAnalysisDimension === undefined
   );
-  for (const maximumDimension of dimensions) {
-    const detection = detectAtAnalysisDimension(frame, normalized, maximumDimension);
-    if (detection !== undefined) return [detection];
+  let previousRegions: readonly SourceRegion[] = [];
+  for (const [dimensionIndex, maximumDimension] of dimensions.entries()) {
+    const isFallbackPass = dimensionIndex === dimensions.length - 1;
+    if (isFallbackPass) {
+      for (const [regionIndex, region] of previousRegions.entries()) {
+        const cropped = cropFrame(frame, region);
+        const pass = detectAtAnalysisDimension(cropped, normalized, maximumDimension);
+        if (pass.detection !== undefined) {
+          return [translateDetection(pass.detection, region, regionIndex + 1)];
+        }
+      }
+    }
+    const pass = detectAtAnalysisDimension(frame, normalized, maximumDimension);
+    if (pass.detection !== undefined) return [pass.detection];
+    previousRegions = pass.regions;
   }
   return [];
 }
@@ -100,7 +126,7 @@ function detectAtAnalysisDimension(
   frame: ImageFrame,
   options: Required<ClassicalDetectorOptions>,
   maximumAnalysisDimension: number
-): ClassicalDetection | undefined {
+): DetectionPass {
   const analysis = makeAnalysisImage(frame, maximumAnalysisDimension);
   const components = extractComponents(
     analysis.dark,
@@ -118,10 +144,99 @@ function detectAtAnalysisDimension(
     .slice(0, MAX_GEOMETRY_COMPONENTS)
     .map(({ component }) => component);
 
-  if (components.length < LANDMARKS.length) return undefined;
+  const regions = candidateRegions(components, analysis, frame);
+  if (components.length < LANDMARKS.length) return { detection: undefined, regions };
   const best = findBestConstellation(components, analysis);
-  if (best === undefined || best.confidence < options.minimumConfidence) return undefined;
-  return best;
+  if (best === undefined || best.confidence < options.minimumConfidence) {
+    return { detection: undefined, regions };
+  }
+  return { detection: best, regions };
+}
+
+function candidateRegions(
+  components: readonly Component[],
+  analysis: { readonly scale: number },
+  frame: ImageFrame
+): readonly SourceRegion[] {
+  const regions: SourceRegion[] = [];
+  for (const component of components) {
+    const halfSize = (Math.max(component.width, component.height) * 14) / analysis.scale;
+    const width = Math.min(frame.width, Math.max(64, Math.round(halfSize * 2)));
+    const height = Math.min(frame.height, Math.max(64, Math.round(halfSize * 2)));
+    const centerX = component.point.x / analysis.scale;
+    const centerY = component.point.y / analysis.scale;
+    const region = {
+      x: Math.max(0, Math.min(frame.width - width, Math.round(centerX - width / 2))),
+      y: Math.max(0, Math.min(frame.height - height, Math.round(centerY - height / 2))),
+      width,
+      height
+    };
+    if (!regions.some((existing) => regionsOverlap(existing, region))) regions.push(region);
+    if (regions.length === MAX_REFINEMENT_REGIONS) break;
+  }
+  return regions;
+}
+
+function regionsOverlap(left: SourceRegion, right: SourceRegion): boolean {
+  const overlapWidth = Math.max(
+    0,
+    Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x)
+  );
+  const overlapHeight = Math.max(
+    0,
+    Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y)
+  );
+  return (
+    overlapWidth * overlapHeight >=
+    Math.min(left.width * left.height, right.width * right.height) * MINIMUM_REGION_OVERLAP_RATIO
+  );
+}
+
+function cropFrame(frame: ImageFrame, region: SourceRegion): ImageFrame {
+  const channels = frame.format === "gray8" ? 1 : frame.format === "rgb8" ? 3 : 4;
+  const rowStride = frame.rowStride ?? frame.width * channels;
+  const data =
+    frame.data instanceof Uint8ClampedArray
+      ? new Uint8ClampedArray(region.width * region.height * channels)
+      : new Uint8Array(region.width * region.height * channels);
+  for (let row = 0; row < region.height; row += 1) {
+    const sourceStart = (region.y + row) * rowStride + region.x * channels;
+    const sourceEnd = sourceStart + region.width * channels;
+    data.set(frame.data.subarray(sourceStart, sourceEnd), row * region.width * channels);
+  }
+  return { width: region.width, height: region.height, format: frame.format, data };
+}
+
+function translateDetection(
+  detection: ClassicalDetection,
+  region: SourceRegion,
+  refinementRegionsTried: number
+): ClassicalDetection {
+  return {
+    ...detection,
+    landmarks: detection.landmarks.map((landmark) => ({
+      ...landmark,
+      point: { x: landmark.point.x + region.x, y: landmark.point.y + region.y }
+    })),
+    sourceToCanonical: translateSourceHomography(detection.sourceToCanonical, region),
+    analysisScope: "candidate-region",
+    refinementRegionsTried
+  };
+}
+
+function translateSourceHomography(homography: Homography, region: SourceRegion): Homography {
+  const [a, b, c, d, e, f, g, h, i] = homography;
+  return [
+    a,
+    b,
+    c - a * region.x - b * region.y,
+    d,
+    e,
+    f - d * region.x - e * region.y,
+    g,
+    h,
+    i - g * region.x - h * region.y
+  ];
 }
 
 function normalizeOptions(options: ClassicalDetectorOptions): Required<ClassicalDetectorOptions> {
@@ -473,6 +588,8 @@ function evaluateConstellation(
       meanReprojectionError: meanReprojectionError / analysis.scale,
       verification,
       binarization: "local-adaptive",
+      analysisScope: "full-frame",
+      refinementRegionsTried: 0,
       analysisScale: analysis.scale
     };
   } catch {

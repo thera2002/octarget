@@ -109,7 +109,10 @@ function isStrategySummary(value) {
   if (typeof value.decodeGivenDetectionRate !== "number") return false;
   if (!isRecord(value.timingsMs)) return false;
   if (!isRecord(value.timingsMs.detect) || !isRecord(value.timingsMs.total)) return false;
-  return typeof value.timingsMs.detect.mean === "number" && typeof value.timingsMs.total.mean === "number";
+  return (
+    typeof value.timingsMs.detect.mean === "number" &&
+    typeof value.timingsMs.total.mean === "number"
+  );
 }
 
 /**
@@ -159,7 +162,7 @@ const rawReport = await runVideoBenchmark({
 const report = requireVideoBenchmarkReport(rawReport);
 
 await mkdir(dirname(reportPath), { recursive: true });
-await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+await writeFile(reportPath, `${JSON.stringify(rawReport, null, 2)}\n`, "utf8");
 
 /**
  * @type {Array<{
@@ -183,7 +186,10 @@ for (const strategy of strategies) {
     summary.decodeGivenDetectionRate,
     `${strategy}.decodeGivenDetectionRate`
   );
-  const detectMean = requireNumber(summary.timingsMs.detect.mean, `${strategy}.timingsMs.detect.mean`);
+  const detectMean = requireNumber(
+    summary.timingsMs.detect.mean,
+    `${strategy}.timingsMs.detect.mean`
+  );
   const totalMean = requireNumber(summary.timingsMs.total.mean, `${strategy}.timingsMs.total.mean`);
   rows.push({
     strategy,

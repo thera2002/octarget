@@ -58,3 +58,45 @@ export interface ScanSession {
   observe(observation: ScanObservation): ScanUpdate;
   reset(): ScanUpdate;
 }
+
+/** A detector observation used for low-latency camera guidance. */
+export interface GuidanceObservation {
+  /** Target centre as a fraction of the camera width, in [0, 1]. */
+  readonly centerX: number;
+  /** Target centre as a fraction of the camera height, in [0, 1]. */
+  readonly centerY: number;
+  /** Approximate target footprint in source pixels. */
+  readonly targetWidthPixels: number;
+  /** Target footprint as a fraction of the camera width, in (0, 1]. */
+  readonly targetWidthFraction: number;
+  /** Detector confidence in the range [0, 1]. */
+  readonly detectionConfidence: number;
+}
+
+export type GuidanceDirection = "left" | "center" | "right";
+export type GuidancePhase = "searching" | "guiding" | "lost";
+
+export type GuidanceEvent =
+  | { readonly type: "target-acquired"; readonly trackId: number }
+  | { readonly type: "target-lost"; readonly trackId: number };
+
+export interface GuidanceUpdate {
+  readonly phase: GuidancePhase;
+  readonly trackId: number;
+  readonly direction?: GuidanceDirection;
+  readonly targetWidthPixels?: number;
+  readonly detectionConfidence?: number;
+  readonly event?: GuidanceEvent;
+}
+
+export interface GuidanceSessionOptions {
+  /** Consecutive missing detections before a track is lost. Default: 3. */
+  readonly maximumMissedFrames?: number;
+  /** Maximum centre displacement as a multiple of target width before a new track starts. Default: 1.5. */
+  readonly associationDistanceScale?: number;
+}
+
+export interface GuidanceSession {
+  observe(observation: GuidanceObservation | undefined): GuidanceUpdate;
+  reset(): GuidanceUpdate;
+}
