@@ -6,3 +6,4 @@ coverage/
 apps/web-octarget-gen/generated/
 packages/benchmarking/reports/*.json
 **/.typecheck/
+.claude

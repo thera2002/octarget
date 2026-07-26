@@ -19,7 +19,7 @@ describe("scan session", () => {
 
   it("fuses evidence and emits one CRC-validated identified event", () => {
     const target = encodeTarget({
-      payload: { type: "id", namespace: 7, identifier: 42n }
+      payload: { type: "id", major: 7, minor: 42n }
     });
     const session = createScanSession({ minimumEvidenceFrames: 3 });
     const observation = {
@@ -38,7 +38,7 @@ describe("scan session", () => {
 
   it("identifies from one CRC-validated high-quality frame", () => {
     const target = encodeTarget({
-      payload: { type: "id", namespace: 7, identifier: 42n }
+      payload: { type: "id", major: 7, minor: 42n }
     });
     const session = createScanSession();
 

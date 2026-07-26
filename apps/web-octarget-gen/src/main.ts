@@ -32,8 +32,8 @@ function generate(): void {
     const encoded = encodeTarget({
       payload: {
         type: "id",
-        namespace: Number(element<HTMLInputElement>("namespace").value),
-        identifier: BigInt(element<HTMLInputElement>("identifier").value)
+        major: Number(element<HTMLInputElement>("major").value),
+        minor: BigInt(element<HTMLInputElement>("minor").value)
       }
     });
     const label = element<HTMLInputElement>("label").value.trim();

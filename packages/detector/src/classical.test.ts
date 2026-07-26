@@ -43,6 +43,22 @@ describe("detectClassicalTargets", () => {
     expect(detection?.verification.landmarkEvidence).toBeGreaterThan(0.75);
   });
 
+  it("detects through a severe illumination gradient without a global threshold", () => {
+    const frame = rasterizeLandmarks(1000, 1000);
+    for (let row = 0; row < frame.height; row += 1) {
+      for (let column = 0; column < frame.width; column += 1) {
+        const index = row * frame.width + column;
+        const illumination = 0.25 + (0.75 * column) / (frame.width - 1);
+        frame.data[index] = Math.round((frame.data[index] ?? 0) * illumination);
+      }
+    }
+
+    const detection = detectClassicalTargets(frame, { minimumConfidence: 0.2 })[0];
+
+    expect(detection?.binarization).toBe("local-adaptive");
+    expect(detection?.landmarks).toHaveLength(6);
+  });
+
   it("rejects a geometric six-point spoof without bullseye signatures or payload lattice", () => {
     const width = 1000;
     const height = 1000;

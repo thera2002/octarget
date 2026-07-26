@@ -8,7 +8,7 @@ import { encodeTarget } from "@octarget/core";
 import { renderTargetSvg } from "@octarget/svg";
 
 const target = encodeTarget({
-  payload: { type: "id", namespace: 1, identifier: 1234n }
+  payload: { type: "id", major: 1, minor: 1234n }
 });
 await writeFile("target.svg", renderTargetSvg(target), "utf8");
 ```

@@ -7,7 +7,7 @@ describe("CLI", () => {
     const stdout = vi.fn();
     const stderr = vi.fn();
     const result = await runCli(
-      ["encode", "--namespace", "2", "--identifier", "99", "--output", "target.svg"],
+      ["encode", "--major", "2", "--minor", "99", "--output", "target.svg"],
       { writeFile, stdout, stderr }
     );
     expect(result).toBe(0);
@@ -23,9 +23,9 @@ describe("CLI", () => {
     const result = await runCli(
       [
         "encode",
-        "--namespace",
+        "--major",
         "7",
-        "--identifier",
+        "--minor",
         "42",
         "--page",
         "a4",
@@ -41,7 +41,7 @@ describe("CLI", () => {
 
   it("rejects removed v1 options", async () => {
     const result = await runCli(
-      ["encode", "--profile", "id", "--namespace", "7", "--identifier", "42", "--output", "x.svg"],
+      ["encode", "--profile", "id", "--major", "7", "--minor", "42", "--output", "x.svg"],
       { writeFile: vi.fn(), stdout: vi.fn(), stderr: vi.fn() }
     );
     expect(result).toBe(1);

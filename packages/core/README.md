@@ -7,7 +7,7 @@ The package has no Node.js, DOM, React, or native-mobile dependency.
 import { decodeTargetSymbols, encodeTarget } from "@octarget/core";
 
 const target = encodeTarget({
-  payload: { type: "id", namespace: 7, identifier: 42n }
+  payload: { type: "id", major: 7, minor: 42n }
 });
 
 const decoded = decodeTargetSymbols(target.symbols);

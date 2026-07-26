@@ -16,6 +16,16 @@ photos are downscaled to at most 4096 pixels on their longest side to bound
 browser memory while retaining substantially more target detail than the USB
 webcam. EXIF orientation is applied by the browser image decoder.
 
+For distance and camera comparisons, select multiple photos with **Load
+photo(s)** and then choose **Detect and decode frame**. The laboratory processes
+the files sequentially through automatic detection, adaptive rectification,
+and decoding. The batch statistics box records each file's name, media type,
+byte size, original and processed dimensions, detection evidence, estimated
+target footprint, rectification size, stage timings, decode/ECC result, and
+sampling diagnostics; it also provides aggregate totals and can be downloaded
+as JSON. Browsers deliberately do not expose an uploaded file's local path, so
+the report records the file name and explicitly marks its path unavailable.
+
 ## Guided session
 
 1. Print one of the SVG examples without scaling or clipping.

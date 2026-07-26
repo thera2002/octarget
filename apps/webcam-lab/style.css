@@ -162,6 +162,10 @@ pre {
   padding: 1rem;
   min-height: 10rem;
 }
+#batch-statistics {
+  max-height: 28rem;
+  margin: 1rem 0 0;
+}
 .downloads,
 aside {
   margin-top: 2rem;

@@ -82,13 +82,15 @@ export function renderTargetSvg(
   if (options.includePrintTestMarks === true) lines.push(...renderPrintMarks(ink, paper));
   if (options.includeHumanLabel === true) {
     const label = options.label ?? defaultLabel(encoded);
-    const identifier = options.identifierText;
+    const identifierText = options.identifierText;
     lines.push(
       `  <g id="human-label" fill="${ink}" text-anchor="middle" font-family="sans-serif">`,
       `    <text x="500" y="1040" font-size="28">${escapeXml(label)}</text>`
     );
-    if (identifier !== undefined) {
-      lines.push(`    <text x="500" y="1072" font-size="20">${escapeXml(identifier)}</text>`);
+    if (identifierText !== undefined) {
+      lines.push(
+        `    <text x="500" y="1072" font-size="20">${escapeXml(identifierText)}</text>`
+      );
     }
     lines.push("  </g>");
   }
@@ -157,7 +159,7 @@ function renderPrintMarks(ink: string, paper: string): string[] {
 }
 
 function defaultLabel(encoded: EncodedTarget): string {
-  return `OCTarget ID ${encoded.payload.identifier.toString()}`;
+  return `OCTarget ID ${encoded.payload.minor.toString()}`;
 }
 
 function validateOptions(

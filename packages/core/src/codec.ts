@@ -22,8 +22,8 @@ export function encodeTarget(input: EncodeTargetInput): EncodedTarget {
   const payload = validatePayload(input.payload);
   const packet = Uint8Array.of(
     FAMILY_AND_VERSION,
-    payload.namespace,
-    ...uint16(Number(payload.identifier))
+    payload.major,
+    ...uint16(Number(payload.minor))
   );
   const crc = crc16Ccitt(packet);
   const protectedData = Uint8Array.of(...packet, ...uint16(crc));
@@ -115,8 +115,8 @@ function decodeBits(bits: Uint8Array, erasures: readonly number[]): DecodeResult
       ok: true,
       payload: {
         type: "id",
-        namespace: data[1] ?? 0,
-        identifier: BigInt(readUint16(data, 2))
+        major: data[1] ?? 0,
+        minor: BigInt(readUint16(data, 2))
       },
       formatVersion: FORMAT_VERSION,
       diagnostics: {
@@ -138,13 +138,13 @@ function decodeBits(bits: Uint8Array, erasures: readonly number[]): DecodeResult
 }
 
 function validatePayload(payload: IdPayload): IdPayload {
-  if (!Number.isInteger(payload.namespace) || payload.namespace < 0 || payload.namespace > 0xff) {
-    throw new TargetFormatError("INVALID_INPUT", "V3 namespace must be an unsigned 8-bit integer");
+  if (!Number.isInteger(payload.major) || payload.major < 0 || payload.major > 0xff) {
+    throw new TargetFormatError("INVALID_INPUT", "V3 major must be an unsigned 8-bit integer");
   }
-  if (payload.identifier < 0n || payload.identifier > 0xffffn) {
+  if (payload.minor < 0n || payload.minor > 0xffffn) {
     throw new TargetFormatError(
       "INVALID_INPUT",
-      "V3 identifier must be an unsigned 16-bit integer"
+      "V3 minor must be an unsigned 16-bit integer"
     );
   }
   return payload;

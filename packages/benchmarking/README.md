@@ -17,7 +17,7 @@ in-plane roll, and out-of-plane tilt/shear at once), then run each frame through
 `apps/webcam-lab` does with a live camera frame. Each sweep varies one pose dimension and reports,
 per step: whether the constellation was found, how many landmarks were labelled, mean landmark
 localization error against the known synthetic ground truth, and whether the payload decoded to
-the expected identifier.
+the expected major/minor values.
 
 | Sweep               | Varies                                     | Held fixed                            |
 | ------------------- | ------------------------------------------ | ------------------------------------- |

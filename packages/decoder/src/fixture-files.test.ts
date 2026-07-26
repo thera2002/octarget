@@ -6,14 +6,14 @@ import type { GrayImage } from "./types.js";
 
 const FIXTURES = [
   {
-    filename: "id-namespace-7-identifier-42-clean.pgm",
+    filename: "id-major-7-minor-42-clean.pgm",
     sha256: "a456674f91c3f0bfaa35cd3ed3e867fb13540d2642e40b821f25da9170c93ba1",
-    payload: { type: "id" as const, namespace: 7, identifier: 42n }
+    payload: { type: "id" as const, major: 7, minor: 42n }
   },
   {
-    filename: "id-namespace-19-identifier-1234-degraded.pgm",
+    filename: "id-major-19-minor-1234-degraded.pgm",
     sha256: "862a74869dff695775a1d7eff3295daede98dd3cc781b5985ed5408cda64ff47",
-    payload: { type: "id" as const, namespace: 19, identifier: 1234n }
+    payload: { type: "id" as const, major: 19, minor: 1234n }
   }
 ] as const;
 

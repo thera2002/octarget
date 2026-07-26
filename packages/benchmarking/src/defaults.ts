@@ -6,5 +6,5 @@ export const DEFAULT_FRAME_HEIGHT = 960;
 export const DEFAULT_REFERENCE_WIDTH_PX = 250;
 
 export function defaultTarget(): EncodedTarget {
-  return encodeTarget({ payload: { type: "id", namespace: 7, identifier: 42n } });
+  return encodeTarget({ payload: { type: "id", major: 7, minor: 42n } });
 }

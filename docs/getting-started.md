@@ -27,11 +27,11 @@ interleaved symbol array. It performs no rendering or I/O.
 import { encodeTarget } from "@octarget/core";
 
 const encoded = encodeTarget({
-  payload: { type: "id", namespace: 7, identifier: 42n }
+  payload: { type: "id", major: 7, minor: 42n }
 });
 ```
 
-V3 accepts a namespace in `0..255` and an identifier in `0..65535`; resolve
+V3 accepts a major in `0..255` and an minor in `0..65535`; resolve
 the resulting reference in your own catalogue.
 
 ## 2. Render it as SVG
@@ -61,8 +61,8 @@ await writeFile("object-42.svg", svg, "utf8");
 
 ```bash
 octarget encode \
-  --namespace 7 \
-  --identifier 42 \
+  --major 7 \
+  --minor 42 \
   --width-mm 180 \
   --output object-42.svg
 ```

@@ -5,7 +5,7 @@ import { renderTargetSvg } from "./index.js";
 
 describe("SVG renderer", () => {
   const target = encodeTarget({
-    payload: { type: "id", namespace: 7, identifier: 42n }
+    payload: { type: "id", major: 7, minor: 42n }
   });
 
   it("is byte-for-byte deterministic", () => {

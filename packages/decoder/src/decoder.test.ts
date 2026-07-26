@@ -6,7 +6,7 @@ import { encodePortableGraymap, renderRectifiedFixture } from "./testing/index.j
 
 describe("rectified payload decoder", () => {
   const idTarget = encodeTarget({
-    payload: { type: "id", namespace: 7, identifier: 42n }
+    payload: { type: "id", major: 7, minor: 42n }
   });
 
   it("decodes a clean deterministic fixture", () => {
@@ -16,8 +16,8 @@ describe("rectified payload decoder", () => {
     if (result.decode.ok) {
       expect(result.decode.payload).toEqual({
         type: "id",
-        namespace: 7,
-        identifier: 42n
+        major: 7,
+        minor: 42n
       });
     }
     expect(result.sampling.diagnostics.meanConfidence).toBeGreaterThan(0.75);
@@ -25,7 +25,7 @@ describe("rectified payload decoder", () => {
 
   it("handles blur, noise, low contrast, and illumination gradients", () => {
     const target = encodeTarget({
-      payload: { type: "id", namespace: 19, identifier: 1_234n }
+      payload: { type: "id", major: 19, minor: 1_234n }
     });
     const fixture = renderRectifiedFixture(target, {
       width: 800,

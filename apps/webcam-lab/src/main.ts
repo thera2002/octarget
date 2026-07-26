@@ -3,7 +3,7 @@ import { decodeRectifiedTarget, type RectifiedDecodeResult } from "@octarget/dec
 import { detectClassicalTargets, type LandmarkObservation } from "@octarget/detector";
 import { polygonArea, projectPoint, type Homography, type Point2D } from "@octarget/geometry";
 import { createScanSession, type ScanSession, type ScanUpdate } from "@octarget/tracking";
-import { rectifyFromCorrespondences } from "@octarget/vision";
+import { rectifyFromCorrespondences, selectRectificationSize } from "@octarget/vision";
 
 const video = element<HTMLVideoElement>("video");
 const frameCanvas = element<HTMLCanvasElement>("frame");
@@ -23,7 +23,9 @@ const resetButton = element<HTMLButtonElement>("reset-points");
 const rectifyButton = element<HTMLButtonElement>("rectify");
 const downloadFrameButton = element<HTMLButtonElement>("download-frame");
 const downloadReportButton = element<HTMLButtonElement>("download-report");
+const downloadBatchReportButton = element<HTMLButtonElement>("download-batch-report");
 const imageInput = element<HTMLInputElement>("image-file");
+const batchStatisticsOutput = element<HTMLPreElement>("batch-statistics");
 
 let stream: MediaStream | undefined;
 let corners: Point2D[] = [];
@@ -39,6 +41,8 @@ const liveAnalysisCanvas = document.createElement("canvas");
 const liveDecodeCanvas = document.createElement("canvas");
 let scanSession: ScanSession | undefined;
 let fullScanActive = false;
+let queuedPhotoFiles: readonly File[] = [];
+let batchPhotoResults: readonly BatchPhotoResult[] = [];
 const landmarkIndices = [0, 1, 2, 3, 4, 5] as const;
 const selectedLandmarks = landmarkIndices.map((index) => requiredAt(LANDMARKS, index));
 const canonicalLandmarks = selectedLandmarks.map(({ center }) => center);
@@ -57,6 +61,39 @@ type CaptureSource =
 
 type ScanBadgeTone = "idle" | "searching" | "approach" | "confirming" | "identified" | "error";
 
+interface BatchPhotoResult {
+  readonly file: {
+    readonly name: string;
+    readonly path: null;
+    readonly mediaType: string;
+    readonly bytes: number;
+  };
+  readonly image?: {
+    readonly originalWidth: number;
+    readonly originalHeight: number;
+    readonly processedWidth: number;
+    readonly processedHeight: number;
+    readonly downscaled: boolean;
+  };
+  readonly detection: {
+    readonly found: boolean;
+    readonly confidence?: number;
+    readonly landmarksFound: number;
+  };
+  readonly rectificationSize?: number;
+  readonly estimatedTargetPixels?: { readonly width: number; readonly height: number };
+  readonly decode?: RectifiedDecodeResult["decode"];
+  readonly sampling?: RectifiedDecodeResult["sampling"]["diagnostics"];
+  readonly timingsMs: {
+    readonly load: number;
+    readonly detect: number;
+    readonly rectify: number;
+    readonly decode: number;
+    readonly total: number;
+  };
+  readonly error?: string;
+}
+
 startButton.addEventListener("click", () => void startCamera());
 scanTargetButton.addEventListener("click", () => void toggleFullScan());
 stopButton.addEventListener("click", stopCamera);
@@ -70,7 +107,8 @@ cameraSelect.addEventListener("change", () => {
 overlayCanvas.addEventListener("pointerdown", selectCorner);
 downloadFrameButton.addEventListener("click", downloadFrame);
 downloadReportButton.addEventListener("click", downloadReport);
-imageInput.addEventListener("change", () => void loadImageFile());
+downloadBatchReportButton.addEventListener("click", downloadBatchReport);
+imageInput.addEventListener("change", () => void handleImageSelection());
 window.addEventListener("beforeunload", stopCamera);
 
 async function startCamera(): Promise<void> {
@@ -174,9 +212,24 @@ function captureFrame(): void {
   setScanBadge("Frame ready", "idle");
 }
 
-async function loadImageFile(): Promise<void> {
-  const file = imageInput.files?.[0];
-  if (file === undefined) return;
+async function handleImageSelection(): Promise<void> {
+  const files = Array.from(imageInput.files ?? []);
+  imageInput.value = "";
+  if (files.length === 0) return;
+  if (files.length > 1) {
+    queuedPhotoFiles = files;
+    batchPhotoResults = [];
+    downloadBatchReportButton.disabled = true;
+    autoDetectButton.disabled = false;
+    status.textContent = `${files.length} photos queued. Select Detect and decode frame to test them sequentially.`;
+    setScanBadge("Batch ready", "idle");
+    renderBatchStatistics();
+    return;
+  }
+  await loadImageFile(requiredAt(files, 0));
+}
+
+async function loadImageFile(file: File): Promise<void> {
   status.textContent = `Loading ${file.name}…`;
   setScanBadge("Loading", "searching");
   try {
@@ -209,8 +262,6 @@ async function loadImageFile(): Promise<void> {
   } catch (error) {
     status.textContent = `Unable to load photo: ${error instanceof Error ? error.message : String(error)}`;
     setScanBadge("Load error", "error");
-  } finally {
-    imageInput.value = "";
   }
 }
 
@@ -373,14 +424,15 @@ function processFullScanFrame(detectionConfidence: number): void {
   const pixels = context.getImageData(0, 0, liveDecodeCanvas.width, liveDecodeCanvas.height);
   const sourcePoints = liveLandmarks.map(({ point }) => point);
   try {
+    const rectificationSize = selectRectificationSize("adaptive", sourcePoints, canonicalLandmarks);
     const rectified = rectifyFromCorrespondences(
       { width: pixels.width, height: pixels.height, format: "rgba8", data: pixels.data },
       sourcePoints,
       canonicalLandmarks,
-      { width: 800, height: 800 }
+      { width: rectificationSize, height: rectificationSize }
     );
     const result = decodeRectifiedTarget(rectified.image);
-    const targetSize = estimateTargetSize(rectified.rectifiedToSource);
+    const targetSize = estimateTargetSize(rectified.rectifiedToSource, rectificationSize);
     renderRectified(rectified.image);
     lastResult = result;
     lastTargetSize = targetSize;
@@ -437,15 +489,18 @@ function applyScanUpdate(update: ScanUpdate): void {
   }
 }
 
-function estimateTargetSize(rectifiedToSource: Homography): {
+function estimateTargetSize(
+  rectifiedToSource: Homography,
+  rectificationSize: number
+): {
   readonly width: number;
   readonly height: number;
 } {
   const targetCorners = [
     projectPoint(rectifiedToSource, { x: 0, y: 0 }),
-    projectPoint(rectifiedToSource, { x: 799, y: 0 }),
-    projectPoint(rectifiedToSource, { x: 799, y: 799 }),
-    projectPoint(rectifiedToSource, { x: 0, y: 799 })
+    projectPoint(rectifiedToSource, { x: rectificationSize - 1, y: 0 }),
+    projectPoint(rectifiedToSource, { x: rectificationSize - 1, y: rectificationSize - 1 }),
+    projectPoint(rectifiedToSource, { x: 0, y: rectificationSize - 1 })
   ];
   return {
     width:
@@ -474,10 +529,14 @@ function renderRectified(image: {
 }
 
 function payloadLabel(payload: TargetPayload): string {
-  return `ID ${payload.namespace}:${payload.identifier.toString()}`;
+  return `ID ${payload.major}:${payload.minor.toString()}`;
 }
 
 function detectFrozenFrame(): void {
+  if (queuedPhotoFiles.length > 0) {
+    void runQueuedPhotoBatch();
+    return;
+  }
   if (frameCanvas.hidden) return;
   const context = frameCanvas.getContext("2d", { willReadFrequently: true });
   if (context === null) throw new Error("2D canvas is unavailable");
@@ -544,6 +603,7 @@ function rectifyAndDecode(): void {
   const pixels = context.getImageData(0, 0, frameCanvas.width, frameCanvas.height);
   const startedAt = performance.now();
   try {
+    const rectificationSize = selectRectificationSize("adaptive", corners, canonicalLandmarks);
     const rectified = rectifyFromCorrespondences(
       {
         width: pixels.width,
@@ -553,15 +613,18 @@ function rectifyAndDecode(): void {
       },
       corners,
       canonicalLandmarks,
-      { width: 800, height: 800 }
+      { width: rectificationSize, height: rectificationSize }
     );
     lastResult = decodeRectifiedTarget(rectified.image);
     lastElapsedMs = performance.now() - startedAt;
     const targetCorners = [
       projectPoint(rectified.rectifiedToSource, { x: 0, y: 0 }),
-      projectPoint(rectified.rectifiedToSource, { x: 799, y: 0 }),
-      projectPoint(rectified.rectifiedToSource, { x: 799, y: 799 }),
-      projectPoint(rectified.rectifiedToSource, { x: 0, y: 799 })
+      projectPoint(rectified.rectifiedToSource, { x: rectificationSize - 1, y: 0 }),
+      projectPoint(rectified.rectifiedToSource, {
+        x: rectificationSize - 1,
+        y: rectificationSize - 1
+      }),
+      projectPoint(rectified.rectifiedToSource, { x: 0, y: rectificationSize - 1 })
     ];
     lastTargetSize = {
       width:
@@ -667,6 +730,182 @@ function downloadReport(): void {
     new Blob([`${stringify(report)}\n`], { type: "application/json" }),
     "octarget-webcam-report.json"
   );
+}
+
+async function runQueuedPhotoBatch(): Promise<void> {
+  const files = queuedPhotoFiles;
+  queuedPhotoFiles = [];
+  batchPhotoResults = [];
+  autoDetectButton.disabled = true;
+  downloadBatchReportButton.disabled = true;
+  for (const [index, file] of files.entries()) {
+    status.textContent = `Testing photo ${index + 1} of ${files.length}: ${file.name}`;
+    setScanBadge("Batch testing", "confirming");
+    const result = await testPhotoFile(file);
+    batchPhotoResults = [...batchPhotoResults, result];
+    renderBatchStatistics();
+    await yieldToBrowser();
+  }
+  const identified = batchPhotoResults.filter((result) => result.decode?.ok === true).length;
+  status.textContent = `Batch complete: ${identified} of ${files.length} photos decoded.`;
+  setScanBadge(
+    identified > 0 ? "Batch complete" : "Batch failed",
+    identified > 0 ? "identified" : "error"
+  );
+  downloadBatchReportButton.disabled = batchPhotoResults.length === 0;
+}
+
+async function testPhotoFile(file: File): Promise<BatchPhotoResult> {
+  const startedAt = performance.now();
+  const base = {
+    file: {
+      name: file.name,
+      path: null,
+      mediaType: file.type || "application/octet-stream",
+      bytes: file.size
+    }
+  };
+  let loadMs = 0;
+  let detectMs = 0;
+  let rectifyMs = 0;
+  let decodeMs = 0;
+  try {
+    const loadStartedAt = performance.now();
+    const decodedImage = await decodeBrowserImage(file);
+    loadMs = performance.now() - loadStartedAt;
+    try {
+      const scale = Math.min(
+        1,
+        MAXIMUM_IMAGE_DIMENSION / Math.max(decodedImage.width, decodedImage.height)
+      );
+      const width = Math.max(1, Math.round(decodedImage.width * scale));
+      const height = Math.max(1, Math.round(decodedImage.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (context === null) throw new Error("2D canvas is unavailable");
+      context.drawImage(decodedImage.source, 0, 0, width, height);
+      const pixels = context.getImageData(0, 0, width, height);
+      const image = {
+        originalWidth: decodedImage.width,
+        originalHeight: decodedImage.height,
+        processedWidth: width,
+        processedHeight: height,
+        downscaled: scale < 1
+      };
+      const detectStartedAt = performance.now();
+      const detection = detectClassicalTargets({
+        width: pixels.width,
+        height: pixels.height,
+        format: "rgba8",
+        data: pixels.data
+      })[0];
+      detectMs = performance.now() - detectStartedAt;
+      if (detection === undefined) {
+        return {
+          ...base,
+          image,
+          detection: { found: false, landmarksFound: 0 },
+          timingsMs: batchTimings(startedAt, loadMs, detectMs, rectifyMs, decodeMs)
+        };
+      }
+      const sourcePoints = detection.landmarks
+        .slice()
+        .sort((left, right) => left.index - right.index)
+        .map(({ point }) => point);
+      const rectificationSize = selectRectificationSize(
+        "adaptive",
+        sourcePoints,
+        canonicalLandmarks
+      );
+      const rectifyStartedAt = performance.now();
+      const rectified = rectifyFromCorrespondences(
+        { width: pixels.width, height: pixels.height, format: "rgba8", data: pixels.data },
+        sourcePoints,
+        canonicalLandmarks,
+        { width: rectificationSize, height: rectificationSize }
+      );
+      rectifyMs = performance.now() - rectifyStartedAt;
+      const decodeStartedAt = performance.now();
+      const result = decodeRectifiedTarget(rectified.image);
+      decodeMs = performance.now() - decodeStartedAt;
+      return {
+        ...base,
+        image,
+        detection: {
+          found: true,
+          confidence: rounded(detection.confidence),
+          landmarksFound: detection.landmarks.length
+        },
+        rectificationSize,
+        estimatedTargetPixels: roundTargetSize(
+          estimateTargetSize(rectified.rectifiedToSource, rectificationSize)
+        ),
+        decode: result.decode,
+        sampling: result.sampling.diagnostics,
+        timingsMs: batchTimings(startedAt, loadMs, detectMs, rectifyMs, decodeMs)
+      };
+    } finally {
+      decodedImage.dispose();
+    }
+  } catch (error) {
+    return {
+      ...base,
+      detection: { found: false, landmarksFound: 0 },
+      timingsMs: batchTimings(startedAt, loadMs, detectMs, rectifyMs, decodeMs),
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+
+function batchTimings(
+  startedAt: number,
+  load: number,
+  detect: number,
+  rectify: number,
+  decode: number
+): BatchPhotoResult["timingsMs"] {
+  return {
+    load: rounded(load),
+    detect: rounded(detect),
+    rectify: rounded(rectify),
+    decode: rounded(decode),
+    total: rounded(performance.now() - startedAt)
+  };
+}
+
+function roundTargetSize(targetSize: { readonly width: number; readonly height: number }): {
+  readonly width: number;
+  readonly height: number;
+} {
+  return { width: rounded(targetSize.width), height: rounded(targetSize.height) };
+}
+
+function renderBatchStatistics(): void {
+  const detected = batchPhotoResults.filter((result) => result.detection.found).length;
+  const decoded = batchPhotoResults.filter((result) => result.decode?.ok === true).length;
+  batchStatisticsOutput.textContent = stringify({
+    schema: "octarget-webcam-batch-test-v3",
+    browserFilePaths: "Unavailable by browser privacy policy; file names are recorded below.",
+    queued: queuedPhotoFiles.length,
+    completed: batchPhotoResults.length,
+    detected,
+    decoded,
+    results: batchPhotoResults
+  });
+}
+
+function downloadBatchReport(): void {
+  if (batchPhotoResults.length === 0) return;
+  downloadBlob(
+    new Blob([`${batchStatisticsOutput.textContent}\n`], { type: "application/json" }),
+    "octarget-webcam-batch-report.json"
+  );
+}
+
+function yieldToBrowser(): Promise<void> {
+  return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
 }
 
 async function decodeBrowserImage(file: File): Promise<{

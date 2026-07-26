@@ -6,10 +6,10 @@ export type Polarity = "dark-on-light" | "light-on-dark";
 /** A compact museum reference designed for long-range acquisition. */
 export interface IdPayload {
   readonly type: "id";
-  /** Institution or collection namespace, 0–255. */
-  readonly namespace: number;
-  /** Object reference within the namespace, 0–65,535. */
-  readonly identifier: bigint;
+  /** Institution or collection major value, 0–255. */
+  readonly major: number;
+  /** Object-specific minor value, 0–65,535. */
+  readonly minor: bigint;
 }
 
 export type TargetPayload = IdPayload;

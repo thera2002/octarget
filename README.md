@@ -10,7 +10,7 @@ to be acquired without precisely centring the camera on the payload, unlike a
 QR code, and can therefore provide approach guidance before close-range
 identity decoding.
 
-> **Format version 2 is experimental.** The visual geometry has not completed
+> **Format version 3 is experimental.** The visual geometry has not completed
 > comparative camera benchmarking and must not be used as a stable archival
 > format or safety-critical navigation aid.
 
@@ -75,7 +75,7 @@ import { encodeTarget, decodeTargetSymbols } from "@octarget/core";
 import { renderTargetSvg } from "@octarget/svg";
 
 const encoded = encodeTarget({
-  payload: { type: "id", namespace: 7, identifier: 42n }
+  payload: { type: "id", major: 7, minor: 42n }
 });
 
 const svg = renderTargetSvg(encoded, {
@@ -101,21 +101,21 @@ const result = decodeRectifiedTarget({
 });
 ```
 
-V3 stores a 8-bit namespace and a 16-bit museum identifier. Applications map
-this compact reference to their own catalogue or resolver.
+V3 stores an 8-bit major and a 16-bit minor. Applications map this compact
+reference to their own catalogue or resolver.
 
 ## CLI
 
 ```bash
 octarget encode \
-  --namespace 7 \
-  --identifier 42 \
+  --major 7 \
+  --minor 42 \
   --width-mm 180 \
   --output object-42.svg
 
 octarget encode \
-  --namespace 7 \
-  --identifier 42 \
+  --major 7 \
+  --minor 42 \
   --page a4 \
   --output object-42-a4.svg
 ```

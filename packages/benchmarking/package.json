@@ -15,6 +15,7 @@
     "build": "tsc -b",
     "clean": "rm -rf dist tsconfig.tsbuildinfo reports/*.json",
     "sweep": "node scripts/run-robustness-sweeps.mjs",
+    "video:benchmark": "node scripts/run-video-benchmark.mjs",
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {

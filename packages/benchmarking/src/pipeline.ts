@@ -1,7 +1,11 @@
 import { LANDMARKS, type EncodedTarget, type LandmarkDefinition } from "@octarget/core";
 import { decodeRectifiedTarget } from "@octarget/decoder";
 import { detectClassicalTargets } from "@octarget/detector";
-import { rectifyFromCorrespondences } from "@octarget/vision";
+import {
+  rectifyFromCorrespondences,
+  selectRectificationSize,
+  type RectificationSizeStrategy
+} from "@octarget/vision";
 import type { CanonicalTargetRaster } from "./canonical-raster.js";
 import { composeScene, projectCanonicalPoint, type SceneOptions } from "./scene.js";
 
@@ -10,6 +14,12 @@ export interface PipelineResult {
   readonly landmarksFound: number;
   readonly meanLandmarkErrorPx: number | undefined;
   readonly decoded: boolean;
+}
+
+export type RectificationStrategy = RectificationSizeStrategy;
+
+export interface PipelineOptions {
+  readonly rectificationStrategy?: RectificationStrategy;
 }
 
 /**
@@ -21,7 +31,8 @@ export interface PipelineResult {
 export function evaluateScene(
   target: EncodedTarget,
   canonical: CanonicalTargetRaster,
-  sceneOptions: SceneOptions
+  sceneOptions: SceneOptions,
+  options: PipelineOptions = {}
 ): PipelineResult {
   const frame = composeScene(canonical, sceneOptions);
   const [detection] = detectClassicalTargets(frame, { minimumConfidence: 0.2 });
@@ -44,13 +55,17 @@ export function evaluateScene(
   const canonicalPoints = detection.landmarks.map(
     (landmark) => requiredLandmark(landmark.index).center
   );
+  const rectificationSize = selectRectificationSize(
+    options.rectificationStrategy ?? "fixed800",
+    sourcePoints,
+    canonicalPoints
+  );
   const rectified = rectifyFromCorrespondences(frame, sourcePoints, canonicalPoints, {
-    width: 800,
-    height: 800
+    width: rectificationSize,
+    height: rectificationSize
   });
   const result = decodeRectifiedTarget(rectified.image);
-  const decoded =
-    result.decode.ok && result.decode.payload.identifier === target.payload.identifier;
+  const decoded = result.decode.ok && result.decode.payload.minor === target.payload.minor;
 
   return {
     detected: true,
@@ -65,3 +80,5 @@ export function requiredLandmark(index: 0 | 1 | 2 | 3 | 4 | 5): LandmarkDefiniti
   if (landmark === undefined) throw new RangeError(`Unknown landmark index ${index}`);
   return landmark;
 }
+
+/** Selects a canonical raster size from the detected target footprint. */

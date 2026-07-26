@@ -8,16 +8,18 @@ const fixtureDirectory = fileURLToPath(new URL("../fixtures/", import.meta.url))
 
 const definitions = [
   {
-    name: "id-namespace-7-identifier-42-clean",
+    name: "id-major-7-minor-42-clean",
+    payload: { type: "id", major: 7, minor: 42n },
     target: encodeTarget({
-      payload: { type: "id", namespace: 7, identifier: 42n }
+      payload: { type: "id", major: 7, minor: 42n }
     }),
     options: { width: 480, height: 480, seed: 1 }
   },
   {
-    name: "id-namespace-19-identifier-1234-degraded",
+    name: "id-major-19-minor-1234-degraded",
+    payload: { type: "id", major: 19, minor: 1234n },
     target: encodeTarget({
-      payload: { type: "id", namespace: 19, identifier: 1234n }
+      payload: { type: "id", major: 19, minor: 1234n }
     }),
     options: {
       width: 800,
@@ -43,8 +45,8 @@ for (const definition of definitions) {
     filename,
     sha256: createHash("sha256").update(bytes).digest("hex"),
     payload: {
-      ...definition.target.payload,
-      identifier: definition.target.payload.identifier.toString()
+      ...definition.payload,
+      minor: definition.payload.minor.toString()
     },
     symbols: definition.target.symbols.length,
     fixture: fixture.metadata

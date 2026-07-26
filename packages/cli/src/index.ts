@@ -21,8 +21,8 @@ export async function runCli(arguments_: readonly string[], io: CliIo): Promise<
     const input: EncodeTargetInput = {
       payload: {
         type: "id",
-        namespace: integer(flags.get("namespace") ?? "0", "namespace", 0xff),
-        identifier: unsignedBigInt(required(flags, "identifier"), "identifier", 0xffffn)
+        major: integer(flags.get("major") ?? "0", "major", 0xff),
+        minor: unsignedBigInt(required(flags, "minor"), "minor", 0xffffn)
       }
     };
     const options: RenderTargetSvgOptions = {
@@ -55,7 +55,7 @@ class CliUsageError extends Error {
 function parseFlags(arguments_: readonly string[]): Map<string, string> {
   const flags = new Map<string, string>();
   const booleanFlags = new Set(["crop-marks", "print-test-marks", "inverted", "metadata"]);
-  const valueFlags = new Set(["namespace", "identifier", "output", "width-mm", "page", "label"]);
+  const valueFlags = new Set(["major", "minor", "output", "width-mm", "page", "label"]);
   for (let index = 0; index < arguments_.length; index += 1) {
     const argument = arguments_[index];
     if (!argument?.startsWith("--"))
@@ -118,7 +118,7 @@ function parsePage(value: string | undefined): RenderTargetSvgOptions["page"] {
 export const HELP = `OCTarget experimental v3 long-range ID encoder
 
 Usage:
-  octarget encode --namespace <0..255> --identifier <0..65535> --output <path> [options]
+  octarget encode --major <0..255> --minor <0..65535> --output <path> [options]
 
 Options:
   --width-mm <number>      Physical width (default: 180)

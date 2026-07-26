@@ -8,13 +8,13 @@ describe("OCTarget v3 codec", () => {
       fc.property(
         fc.integer({ min: 0, max: 0xff }),
         fc.integer({ min: 0, max: 0xffff }),
-        (namespace, identifier) => {
+        (major, minor) => {
           const encoded = encodeTarget({
-            payload: { type: "id", namespace, identifier: BigInt(identifier) }
+            payload: { type: "id", major, minor: BigInt(minor) }
           });
           expect(decodeTargetSymbols(encoded.symbols)).toMatchObject({
             ok: true,
-            payload: { type: "id", namespace, identifier: BigInt(identifier) }
+            payload: { type: "id", major, minor: BigInt(minor) }
           });
         }
       )
@@ -22,14 +22,14 @@ describe("OCTarget v3 codec", () => {
   });
 
   it("corrects a damaged codeword byte", () => {
-    const encoded = encodeTarget({ payload: { type: "id", namespace: 7, identifier: 42n } });
+    const encoded = encodeTarget({ payload: { type: "id", major: 7, minor: 42n } });
     const damaged = encoded.symbols.slice();
     for (let index = 16; index < 24; index += 1) damaged[index] = (damaged[index] ?? 0) ^ 1;
     expect(decodeTargetSymbols(damaged)).toMatchObject({ ok: true, payload: encoded.payload });
   });
 
   it("uses uncertain symbols as erasures", () => {
-    const encoded = encodeTarget({ payload: { type: "id", namespace: 7, identifier: 42n } });
+    const encoded = encodeTarget({ payload: { type: "id", major: 7, minor: 42n } });
     const samples = Array.from(encoded.symbols, (bit, index) => ({
       index,
       probabilityZero: bit === 0 ? 0.98 : 0.02,
@@ -43,11 +43,11 @@ describe("OCTarget v3 codec", () => {
   });
 
   it("rejects identifiers outside the long-range profile capacity", () => {
-    expect(() => encodeTarget({ payload: { type: "id", namespace: 256, identifier: 1n } })).toThrow(
+    expect(() => encodeTarget({ payload: { type: "id", major: 256, minor: 1n } })).toThrow(
       /8-bit/
     );
     expect(() =>
-      encodeTarget({ payload: { type: "id", namespace: 1, identifier: 65_536n } })
+      encodeTarget({ payload: { type: "id", major: 1, minor: 65_536n } })
     ).toThrow(/16-bit/);
   });
 });

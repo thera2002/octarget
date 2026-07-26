@@ -2,8 +2,8 @@
 
 ```bash
 octarget encode \
-  --namespace 7 \
-  --identifier 42 \
+  --major 7 \
+  --minor 42 \
   --width-mm 180 \
   --output object-42.svg
 ```

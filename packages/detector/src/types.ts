@@ -21,7 +21,8 @@ export interface ClassicalDetection {
     /** Diagnostic only; omitted when the projected target is too small for inspection. */
     readonly payloadEvidence?: number;
   };
-  readonly threshold: number;
+  /** Binarization method used to form landmark candidates. */
+  readonly binarization: "local-adaptive";
   readonly analysisScale: number;
 }
 

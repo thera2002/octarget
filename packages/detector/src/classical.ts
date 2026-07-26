@@ -28,6 +28,8 @@ const MAX_GEOMETRY_COMPONENTS = 14;
 const MINIMUM_LANDMARK_EVIDENCE = 0.68;
 const MINIMUM_BULLSEYE_EVIDENCE = 0.7;
 const MINIMUM_TARGET_WIDTH_FOR_PAYLOAD_VERIFICATION = 160;
+const LOCAL_THRESHOLD_WINDOW = 49;
+const LOCAL_THRESHOLD_OFFSET = 18;
 
 interface Component {
   readonly point: Point2D;
@@ -67,7 +69,11 @@ export function detectClassicalTargets(
   options: ClassicalDetectorOptions = {}
 ): readonly ClassicalDetection[] {
   const normalized = normalizeOptions(options);
-  const dimensions = analysisDimensions(frame, normalized, options.maximumAnalysisDimension === undefined);
+  const dimensions = analysisDimensions(
+    frame,
+    normalized,
+    options.maximumAnalysisDimension === undefined
+  );
   for (const maximumDimension of dimensions) {
     const detection = detectAtAnalysisDimension(frame, normalized, maximumDimension);
     if (detection !== undefined) return [detection];
@@ -80,11 +86,14 @@ function analysisDimensions(
   options: Required<ClassicalDetectorOptions>,
   useDefaultFallback: boolean
 ): readonly number[] {
-  const dimensions = [options.maximumAnalysisDimension];
   const sourceMaximumDimension = Math.max(frame.width, frame.height);
+  const dimensions = [
+    Math.min(480, sourceMaximumDimension),
+    Math.min(options.maximumAnalysisDimension, sourceMaximumDimension)
+  ];
   const fallback = Math.min(FALLBACK_MAXIMUM_ANALYSIS_DIMENSION, sourceMaximumDimension);
   if (useDefaultFallback && fallback > options.maximumAnalysisDimension) dimensions.push(fallback);
-  return dimensions;
+  return [...new Set(dimensions)];
 }
 
 function detectAtAnalysisDimension(
@@ -93,23 +102,24 @@ function detectAtAnalysisDimension(
   maximumAnalysisDimension: number
 ): ClassicalDetection | undefined {
   const analysis = makeAnalysisImage(frame, maximumAnalysisDimension);
-  const threshold = otsuThreshold(analysis.gray);
   const components = extractComponents(
-    analysis.gray,
+    analysis.dark,
     analysis.width,
     analysis.height,
-    threshold,
     options.minimumComponentArea
   )
     .filter((component) => isPlausibleLandmark(component, analysis.width, analysis.height))
-    .map((component) => ({ component, topologyEvidence: bullseyeEvidence(component, analysis, threshold) }))
+    .map((component) => ({ component, topologyEvidence: bullseyeEvidence(component, analysis) }))
     .filter(({ topologyEvidence }) => topologyEvidence >= MINIMUM_BULLSEYE_EVIDENCE)
-    .sort((left, right) => right.topologyEvidence - left.topologyEvidence || right.component.area - left.component.area)
+    .sort(
+      (left, right) =>
+        right.topologyEvidence - left.topologyEvidence || right.component.area - left.component.area
+    )
     .slice(0, MAX_GEOMETRY_COMPONENTS)
     .map(({ component }) => component);
 
   if (components.length < LANDMARKS.length) return undefined;
-  const best = findBestConstellation(components, analysis, threshold);
+  const best = findBestConstellation(components, analysis);
   if (best === undefined || best.confidence < options.minimumConfidence) return undefined;
   return best;
 }
@@ -136,6 +146,7 @@ function makeAnalysisImage(
   maximumDimension: number
 ): {
   readonly gray: Uint8Array;
+  readonly dark: Uint8Array;
   readonly width: number;
   readonly height: number;
   readonly scale: number;
@@ -167,52 +178,54 @@ function makeAnalysisImage(
       gray[y * width + x] = Math.round(red * 0.2126 + green * 0.7152 + blue * 0.0722);
     }
   }
-  return { gray, width, height, scale };
+  return { gray, dark: adaptiveDarkMask(gray, width, height), width, height, scale };
 }
 
-function otsuThreshold(gray: Uint8Array): number {
-  const histogram = new Uint32Array(256);
-  for (const value of gray) histogram[value] = (histogram[value] ?? 0) + 1;
-  const total = gray.length;
-  let weightedSum = 0;
-  for (let index = 0; index < histogram.length; index += 1)
-    weightedSum += index * (histogram[index] ?? 0);
-  let backgroundCount = 0;
-  let backgroundSum = 0;
-  let bestVariance = -1;
-  let threshold = 127;
-  for (let index = 0; index < histogram.length; index += 1) {
-    backgroundCount += histogram[index] ?? 0;
-    if (backgroundCount === 0) continue;
-    const foregroundCount = total - backgroundCount;
-    if (foregroundCount === 0) break;
-    backgroundSum += index * (histogram[index] ?? 0);
-    const backgroundMean = backgroundSum / backgroundCount;
-    const foregroundMean = (weightedSum - backgroundSum) / foregroundCount;
-    const variance = backgroundCount * foregroundCount * (backgroundMean - foregroundMean) ** 2;
-    if (variance > bestVariance) {
-      bestVariance = variance;
-      threshold = index;
+/** Binarizes against a local mean so shadows and reflections do not set one global threshold. */
+function adaptiveDarkMask(gray: Uint8Array, width: number, height: number): Uint8Array {
+  const integralWidth = width + 1;
+  const integral = new Uint32Array(integralWidth * (height + 1));
+  for (let y = 1; y <= height; y += 1) {
+    let rowSum = 0;
+    for (let x = 1; x <= width; x += 1) {
+      rowSum += gray[(y - 1) * width + x - 1] ?? 0;
+      integral[y * integralWidth + x] = rowSum + (integral[(y - 1) * integralWidth + x] ?? 0);
     }
   }
-  return Math.max(24, Math.min(220, threshold));
+  const radius = Math.floor(LOCAL_THRESHOLD_WINDOW / 2);
+  const dark = new Uint8Array(gray.length);
+  for (let y = 0; y < height; y += 1) {
+    const top = Math.max(0, y - radius);
+    const bottom = Math.min(height, y + radius + 1);
+    for (let x = 0; x < width; x += 1) {
+      const left = Math.max(0, x - radius);
+      const right = Math.min(width, x + radius + 1);
+      const sum =
+        (integral[bottom * integralWidth + right] ?? 0) -
+        (integral[top * integralWidth + right] ?? 0) -
+        (integral[bottom * integralWidth + left] ?? 0) +
+        (integral[top * integralWidth + left] ?? 0);
+      const mean = sum / ((right - left) * (bottom - top));
+      if ((gray[y * width + x] ?? 255) <= mean - LOCAL_THRESHOLD_OFFSET) dark[y * width + x] = 1;
+    }
+  }
+  return dark;
 }
 
 function extractComponents(
-  gray: Uint8Array,
+  dark: Uint8Array,
   width: number,
   height: number,
-  threshold: number,
   minimumArea: number
 ): readonly Component[] {
-  const visited = new Uint8Array(gray.length);
+  const visited = new Uint8Array(dark.length);
   const components: Component[] = [];
-  const queueX = new Int32Array(gray.length);
-  const queueY = new Int32Array(gray.length);
+  const queueX = new Int32Array(dark.length);
+  const queueY = new Int32Array(dark.length);
   for (let y = 1; y < height - 1; y += 1) {
     for (let x = 1; x < width - 1; x += 1) {
       const start = y * width + x;
-      if (visited[start] !== 0 || (gray[start] ?? 255) > threshold) continue;
+      if (visited[start] !== 0 || dark[start] === 0) continue;
       let head = 0;
       let tail = 0;
       queueX[tail] = x;
@@ -258,7 +271,7 @@ function extractComponents(
               continue;
             }
             const next = nextY * width + nextX;
-            if ((gray[next] ?? 255) > threshold) {
+            if (dark[next] === 0) {
               if (Math.abs(offsetX) + Math.abs(offsetY) === 1) perimeter += 1;
               continue;
             }
@@ -355,11 +368,11 @@ function findBestConstellation(
   components: readonly Component[],
   analysis: {
     readonly gray: Uint8Array;
+    readonly dark: Uint8Array;
     readonly width: number;
     readonly height: number;
     readonly scale: number;
-  },
-  threshold: number
+  }
 ): ClassicalDetection | undefined {
   let best: ClassicalDetection | undefined;
   const selected: Component[] = [];
@@ -371,7 +384,7 @@ function findBestConstellation(
           const component = requiredAt(ordered, (index + rotation) % ordered.length);
           return { landmark, component, anchorConfidence: scoreAnchorComponent(component) };
         });
-        const detection = evaluateConstellation(hypotheses, analysis, threshold);
+        const detection = evaluateConstellation(hypotheses, analysis);
         if (
           detection !== undefined &&
           (best === undefined || detection.confidence > best.confidence)
@@ -410,11 +423,11 @@ function evaluateConstellation(
   selected: readonly Hypothesis[],
   analysis: {
     readonly gray: Uint8Array;
+    readonly dark: Uint8Array;
     readonly width: number;
     readonly height: number;
     readonly scale: number;
-  },
-  threshold: number
+  }
 ): ClassicalDetection | undefined {
   try {
     if (!hasConsistentWinding(selected)) return undefined;
@@ -434,9 +447,11 @@ function evaluateConstellation(
     );
     const meanReprojectionError = average(...errors);
     const meanScale = average(...selected.map(({ component }) => Math.sqrt(component.area)));
-    const meanAnchorConfidence = average(...selected.map(({ anchorConfidence }) => anchorConfidence));
+    const meanAnchorConfidence = average(
+      ...selected.map(({ anchorConfidence }) => anchorConfidence)
+    );
     const geometryConfidence = Math.exp(-meanReprojectionError / Math.max(4, meanScale * 1.8));
-    const verification = verifyVisualSignature(homography, analysis, threshold);
+    const verification = verifyVisualSignature(homography, analysis);
     if (verification.landmarkEvidence < MINIMUM_LANDMARK_EVIDENCE) {
       return undefined;
     }
@@ -457,7 +472,7 @@ function evaluateConstellation(
       sourceToCanonical,
       meanReprojectionError: meanReprojectionError / analysis.scale,
       verification,
-      threshold,
+      binarization: "local-adaptive",
       analysisScale: analysis.scale
     };
   } catch {
@@ -467,20 +482,24 @@ function evaluateConstellation(
 
 function verifyVisualSignature(
   sourceToCanonical: Homography,
-  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
-  threshold: number
+  analysis: {
+    readonly gray: Uint8Array;
+    readonly dark: Uint8Array;
+    readonly width: number;
+    readonly height: number;
+  }
 ): { readonly landmarkEvidence: number; readonly payloadEvidence?: number } {
   const canonicalToSource = invertHomography(sourceToCanonical);
   const projectedTargetWidth = projectedTargetWidthPixels(canonicalToSource);
   return {
     landmarkEvidence: average(
       ...LANDMARKS.map((landmark) =>
-        landmarkSilhouetteEvidence(landmark, canonicalToSource, analysis, threshold)
+        landmarkSilhouetteEvidence(landmark, canonicalToSource, analysis)
       )
     ),
     ...(projectedTargetWidth < MINIMUM_TARGET_WIDTH_FOR_PAYLOAD_VERIFICATION
       ? {}
-      : { payloadEvidence: payloadLatticeEvidence(canonicalToSource, analysis, threshold) })
+      : { payloadEvidence: payloadLatticeEvidence(canonicalToSource, analysis) })
   };
 }
 
@@ -498,30 +517,25 @@ function projectedTargetWidthPixels(canonicalToSource: Homography): number {
 
 function bullseyeEvidence(
   component: Component,
-  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
-  threshold: number
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number }
 ): number {
   const radiusX = Math.max(2, component.width / 2);
   const radiusY = Math.max(2, component.height / 2);
-  const centerDark = sampleDarkFraction(component.point, radiusX * 0.16, radiusY * 0.16, analysis, threshold);
-  const annulusLight =
-    1 - sampleRingDarkFraction(component.point, radiusX * 0.43, radiusY * 0.43, analysis, threshold);
-  const outerRingDark = sampleRingDarkFraction(
-    component.point,
-    radiusX * 0.8,
-    radiusY * 0.8,
-    analysis,
-    threshold
-  );
-  return average(centerDark, annulusLight, outerRingDark);
+  const center = sampleMeanGray(component.point, radiusX * 0.16, radiusY * 0.16, analysis);
+  const annulus = sampleRingMeanGray(component.point, radiusX * 0.43, radiusY * 0.43, analysis);
+  const outerRing = sampleRingMeanGray(component.point, radiusX * 0.8, radiusY * 0.8, analysis);
+  return average(contrastEvidence(annulus, center), contrastEvidence(annulus, outerRing));
 }
 
-function sampleDarkFraction(
+function contrastEvidence(light: number, dark: number): number {
+  return Math.max(0, Math.min(1, (light - dark) / 36));
+}
+
+function sampleMeanGray(
   center: Point2D,
   radiusX: number,
   radiusY: number,
-  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
-  threshold: number
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number }
 ): number {
   const offsets = [
     { x: 0, y: 0 },
@@ -531,59 +545,44 @@ function sampleDarkFraction(
     { x: 0, y: radiusY }
   ];
   return average(
-    ...offsets.map((offset) =>
-      isDark(analysis, center.x + offset.x, center.y + offset.y, threshold) ? 1 : 0
-    )
+    ...offsets.map((offset) => sampleGray(analysis, center.x + offset.x, center.y + offset.y))
   );
 }
 
-function sampleRingDarkFraction(
+function sampleRingMeanGray(
   center: Point2D,
   radiusX: number,
   radiusY: number,
-  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
-  threshold: number
+  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number }
 ): number {
   const samples = 12;
-  let dark = 0;
+  let total = 0;
   for (let index = 0; index < samples; index += 1) {
     const angle = (Math.PI * 2 * index) / samples;
-    if (
-      isDark(
-        analysis,
-        center.x + Math.cos(angle) * radiusX,
-        center.y + Math.sin(angle) * radiusY,
-        threshold
-      )
-    ) {
-      dark += 1;
-    }
+    total += sampleGray(
+      analysis,
+      center.x + Math.cos(angle) * radiusX,
+      center.y + Math.sin(angle) * radiusY
+    );
   }
-  return dark / samples;
+  return total / samples;
 }
 
-function isDark(
+function sampleGray(
   analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
   x: number,
-  y: number,
-  threshold: number
-): boolean {
+  y: number
+): number {
   const column = Math.round(x);
   const row = Math.round(y);
-  return (
-    column >= 0 &&
-    column < analysis.width &&
-    row >= 0 &&
-    row < analysis.height &&
-    (analysis.gray[row * analysis.width + column] ?? 255) <= threshold
-  );
+  if (column < 0 || column >= analysis.width || row < 0 || row >= analysis.height) return 255;
+  return analysis.gray[row * analysis.width + column] ?? 255;
 }
 
 function landmarkSilhouetteEvidence(
   landmark: LandmarkDefinition,
   canonicalToSource: Homography,
-  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
-  threshold: number
+  analysis: { readonly dark: Uint8Array; readonly width: number; readonly height: number }
 ): number {
   const sampleCount = 15;
   let expectedInk = 0;
@@ -595,7 +594,7 @@ function landmarkSilhouetteEvidence(
       const localX = ((column + 0.5) / sampleCount - 0.5) * landmark.scale * 1.6;
       const point = { x: landmark.center.x + localX, y: landmark.center.y + localY };
       const isInk = isInsideLandmark(landmark, localX, localY);
-      const observed = sampleCanonicalGray(canonicalToSource, analysis, point) <= threshold;
+      const observed = sampleCanonicalDark(canonicalToSource, analysis, point);
       if (isInk) expectedInk += 1;
       if (observed) observedInk += 1;
       if (isInk && observed) overlap += 1;
@@ -606,39 +605,35 @@ function landmarkSilhouetteEvidence(
 
 function payloadLatticeEvidence(
   canonicalToSource: Homography,
-  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
-  threshold: number
+  analysis: { readonly dark: Uint8Array; readonly width: number; readonly height: number }
 ): number {
   const cells = createPayloadCellLayout(MAX_PAYLOAD_SYMBOLS);
   let cellsWithInk = 0;
   for (const cell of cells) {
-    let darkest = 255;
+    let hasInk = false;
     for (const offsetX of [-1, -0.5, 0, 0.5, 1]) {
       for (const offsetY of [-1, -0.5, 0, 0.5, 1]) {
-        darkest = Math.min(
-          darkest,
-          sampleCanonicalGray(canonicalToSource, analysis, {
-            x: cell.center.x + offsetX * cell.size,
-            y: cell.center.y + offsetY * cell.size
-          })
-        );
+        hasInk ||= sampleCanonicalDark(canonicalToSource, analysis, {
+          x: cell.center.x + offsetX * cell.size,
+          y: cell.center.y + offsetY * cell.size
+        });
       }
     }
-    if (darkest <= threshold) cellsWithInk += 1;
+    if (hasInk) cellsWithInk += 1;
   }
   return cellsWithInk / cells.length;
 }
 
-function sampleCanonicalGray(
+function sampleCanonicalDark(
   canonicalToSource: Homography,
-  analysis: { readonly gray: Uint8Array; readonly width: number; readonly height: number },
+  analysis: { readonly dark: Uint8Array; readonly width: number; readonly height: number },
   canonicalPoint: Point2D
-): number {
+): boolean {
   const source = projectPoint(canonicalToSource, canonicalPoint);
   const x = Math.round(source.x);
   const y = Math.round(source.y);
-  if (x < 0 || x >= analysis.width || y < 0 || y >= analysis.height) return 255;
-  return analysis.gray[y * analysis.width + x] ?? 255;
+  if (x < 0 || x >= analysis.width || y < 0 || y >= analysis.height) return false;
+  return analysis.dark[y * analysis.width + x] === 1;
 }
 
 function isInsideLandmark(landmark: LandmarkDefinition, x: number, y: number): boolean {

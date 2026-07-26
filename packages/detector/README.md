@@ -1,11 +1,11 @@
 # `@octarget/detector`
 
 Platform-neutral classical candidate detector for the OCTarget landmark
-constellation. It performs local grayscale conversion, Otsu thresholding,
-connected-component analysis, local bullseye topology scoring, and geometric
-constellation verification. A geometrically plausible candidate then has to pass
-independent anchor-signature checks. When it is large enough, the detector also measures
-the expected payload lattice as a diagnostic, but this never vetoes
+constellation. It performs multi-scale local grayscale conversion, adaptive
+local binarization, connected-component analysis, contrast-based radial
+bullseye scoring, and geometric constellation verification. A geometrically
+plausible candidate then has to pass independent anchor-signature checks. When
+it is large enough, the detector also measures the expected payload lattice as a diagnostic, but this never vetoes
 constellation acquisition. It returns ordered anchor observations only;
 rectification, sampling, and payload decoding remain separate responsibilities.
 
